@@ -205,11 +205,13 @@
     "typecheck": "tsc",
     "compile": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --outfile=out/extension.js --sourcemap --external:vscode --minify --legal-comments=none",
     "watch": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --outfile=out/extension.js --sourcemap --external:vscode --watch",
-    "vscode:prepublish": "npm run typecheck && npm run compile"
+    "vscode:prepublish": "npm run typecheck && npm run compile",
+    "test": "npm run compile && node test/run.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
     "@types/vscode": "~1.91.0",
+    "@vscode/test-electron": "^4.0.0",
     "esbuild": "^0.28.2",
     "typescript": "~7.1.2",
     "vscode-languageclient": "^12.0.0"

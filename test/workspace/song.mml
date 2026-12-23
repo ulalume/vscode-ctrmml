@@ -1,0 +1,17 @@
+#title
+#composer nobody
+#platform mdsdrv
+
+@1 fm ; lead patch
+;  ALG FB
+    4  5
+;  AR  DR  SR  RR  SL  TL  KS  ML  DT SSG
+   31   0  19   5   0  23   0   0   0   0
+   31   6   0   4   3  19   0   0   0   0
+   31  15   0   5   4  38   0   4   0   0
+   31  27   0  11   1   0   0   1   0   0
+@2 psg
+ 15>0
+
+A @1 o4 l8 c4 d e ; melody
+G @2 o4 l8 c4 d e

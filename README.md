@@ -60,6 +60,7 @@ Or use the UI:
 ```sh
 npm ci
 npm run compile
+npm test  # opens a VS Code window
 ```
 
 ## Dependencies
