@@ -27,6 +27,3 @@ jobs:
 
       - name: Compile
         run: npm run compile
-
-      - name: Check packaged files
-        run: npx --yes @vscode/vsce@3 ls | grep -x tree-sitter-ctrmml.wasm

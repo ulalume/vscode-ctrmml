@@ -8,7 +8,7 @@ If you prefer Zed, see https://github.com/ulalume/zed-ctrmml
 
 ## Features
 
-- Tree-sitter syntax highlighting for MML.
+- Syntax highlighting for MML.
 - LSP completions: metadata keywords and values (including `#timesig` / `#group`), MML commands, platform values, PCM file paths, and the PCM instrument list at `@N pcm`.
 - Chord, dyad, and (opt-in) arpeggio completions on track lines; chord bodies are stacked upward by default.
 - Measure fill: typing `|` offers rests to complete the current measure.
@@ -68,11 +68,8 @@ npm ci
 npm run compile
 ```
 
-`npm run compile` also builds `tree-sitter-ctrmml.wasm` from the grammar revision in `package.json` (`treeSitterCtrmml.rev`) with the tree-sitter CLI from `devDependencies`. The first build needs git and network access.
-
 ## Dependencies
 
-- tree-sitter: https://github.com/ulalume/tree-sitter-ctrmml
 - language-server: https://github.com/ulalume/language-server-ctrmml
 - cmd: https://github.com/ulalume/ctrmml-cmd
 - ym2612_format: https://github.com/ulalume/ym2612_format

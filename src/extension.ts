@@ -26,10 +26,6 @@ import {
   LSP_ID,
 } from "./constants";
 import { ensureServerBinary } from "./lsp";
-import {
-  CtrmmlSemanticTokensProvider,
-  SEMANTIC_TOKEN_TYPES,
-} from "./semanticTokens";
 import { errorMessage } from "./utils/error";
 import { fileExists } from "./utils/fs";
 
@@ -421,23 +417,6 @@ async function executeOnServer(
 export async function activate(
   context: vscode.ExtensionContext
 ): Promise<void> {
-  const semanticLegend = new vscode.SemanticTokensLegend(
-    [...SEMANTIC_TOKEN_TYPES],
-    []
-  );
-  const semanticTokens = new CtrmmlSemanticTokensProvider(
-    context,
-    semanticLegend
-  );
-  context.subscriptions.push(
-    semanticTokens,
-    vscode.languages.registerDocumentSemanticTokensProvider(
-      { scheme: "file", language: LANGUAGE_ID },
-      semanticTokens,
-      semanticLegend
-    )
-  );
-
   registerStatusBarItems(context);
   registerLensCommands(context);
 

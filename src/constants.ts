@@ -1,5 +1,4 @@
 export const LANGUAGE_ID = "ctrmml";
-export const LANGUAGE_WASM = "tree-sitter-ctrmml.wasm";
 export const LSP_ID = "ctrmml-lsp";
 export const LSP_REPO = "ulalume/language-server-ctrmml";
 // Language-server release the extension is tested with; it relies on the
