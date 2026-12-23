@@ -1,9 +1,8 @@
-.git/**
-.vscode/**
 .github/**
+.vscode-test/**
 node_modules/**
 src/**
-scripts/**
+test/**
 tsconfig.json
 package-lock.json
 .gitignore

@@ -1,0 +1,37 @@
+{
+  "scopeName": "source.ctrmml",
+  "patterns": [
+    { "name": "comment.line.semicolon.ctrmml", "match": ";.*" },
+    {
+      "comment": "Values that change the platform or an export stand out.",
+      "match": "(#(?:platform(?=\\s+(?:megadrive|mdsdrv))|option(?=\\s+noextpitch)|group(?=\\s+(?:bgm|se))|timesig(?=\\s+(?:\\d+\\s*/\\s*\\d+|no))))\\s+(.+)",
+      "captures": {
+        "1": { "name": "keyword.control.meta.ctrmml" },
+        "2": { "name": "keyword.control.value.ctrmml" }
+      }
+    },
+    {
+      "match": "(#[A-Za-z][\\w-]*)(?:\\s+(.+))?",
+      "captures": {
+        "1": { "name": "keyword.control.meta.ctrmml" },
+        "2": { "name": "string.unquoted.ctrmml" }
+      }
+    },
+    {
+      "match": "'\\s*([A-Za-z][\\w-]*)[^']*'",
+      "captures": { "1": { "name": "keyword.control.platform.ctrmml" } }
+    },
+    { "name": "string.quoted.double.ctrmml", "match": "\"(?:[^\"\\\\]|\\\\.)*\"" },
+    { "name": "entity.name.function.instrument.ctrmml", "match": "@[A-Za-z]?\\d+" },
+    { "name": "entity.name.type.instrument.ctrmml", "match": "fm|psg|pcm|2op" },
+    { "name": "variable.other.property.ctrmml", "match": "rate|offset" },
+    {
+      "name": "keyword.control.command.ctrmml",
+      "match": "_\\{[^}]*\\}|(?:[olqQCRstTvVpkKEMPGD]|_+)[+-]?\\d+(?:\\.\\d+)?|\\\\(?:=(?:[+-]?\\d+(?:,[+-]?\\d+)?)?)?|__|[olqstvpk_^&]"
+    },
+    { "name": "entity.name.type.track.ctrmml", "match": "\\*\\d+|[A-Z]+" },
+    { "name": "variable.other.readwrite.note.ctrmml", "match": "(?:[a-gh][+\\-=]?)+|r" },
+    { "name": "constant.numeric.ctrmml", "match": "[+-]?\\d+(?:\\.\\d+)?" },
+    { "name": "keyword.operator.ctrmml", "match": "[-+*/=<>:()\\[\\]{}|.,]" }
+  ]
+}

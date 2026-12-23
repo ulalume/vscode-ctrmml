@@ -3,30 +3,29 @@ name: CI
 on:
   pull_request:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, vscode: stable }
+          # The oldest version package.json allows.
+          - { os: ubuntu-latest, vscode: 1.91.0 }
+          - { os: windows-latest, vscode: stable }
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Compile
-        run: npm run compile
-
-      - name: Check packaged files
-        run: npx --yes @vscode/vsce@3 ls | grep -x tree-sitter-ctrmml.wasm
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Typechecks and compiles first (vscode:prepublish).
+      - run: npx --yes @vscode/vsce@4 package
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm test
+        env:
+          VSCODE_VERSION: ${{ matrix.vscode }}
