@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { promisify } from "node:util";
 
 /** Release of language-server-ctrmml the extension is tested with. */
-const VERSION = "0.10.0";
+const VERSION = "0.11.0";
 const RELEASES = "https://github.com/ulalume/language-server-ctrmml/releases/download";
 const DOWNLOAD_TIMEOUT_MS = 300_000;
 
