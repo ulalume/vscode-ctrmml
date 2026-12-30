@@ -6,22 +6,46 @@ import { exists } from "../server";
 import type { ExportFormat, FromView, ToView } from "./messages";
 import { answer, showPage, type Answers } from "./page";
 
-/** The names of the page and of the server for a format. */
-const FORMATS: Record<ExportFormat, { label: string; server: string }> = {
-  vgm: { label: "VGM", server: "vgm" },
-  wav: { label: "WAV", server: "wav" },
-  rom: { label: "Genesis ROM", server: "quickrom" },
-  mdslink: { label: "MDSLINK", server: "mdslink" },
+/** The names of the page and of the server for a format, and its file types. */
+const FORMATS: Record<ExportFormat, { label: string; server: string; types: string[] }> = {
+  vgm: { label: "VGM", server: "vgm", types: ["vgm"] },
+  wav: { label: "WAV", server: "wav", types: ["wav"] },
+  rom: { label: "Genesis ROM", server: "quickrom", types: ["bin", "gen", "md"] },
+  mdslink: { label: "MDSLINK", server: "mdslink", types: ["bin"] },
 };
 const isLinked = (format: ExportFormat) => format === "rom" || format === "mdslink";
+/** Whether songs are exported to a folder, else to a file. */
+const usesFolder = (format: ExportFormat, songs: string[]) =>
+  format === "mdslink" || (format !== "rom" && songs.length > 1);
+/** The save dialog of a Linux desktop replaces files without a question. */
+const doesSaveDialogAsk = process.platform !== "linux" || vscode.env.remoteName !== undefined;
+
+const MDSLINK_FILES = ["mdsseq.bin", "mdspcm.bin", "mdsseq.inc", "mdsseq.h"];
+/** The key of the files that the tab wrote. */
+const WRITTEN = "export.written";
+/** The names that fit into the question before files are replaced. */
+const MAX_NAMES = 10;
 
 /** Changes within this time are told to the page at once. */
 const CHANGE_DELAY_MS = 500;
+
+/** The songs that were exported last in a format, and the URI they went to. */
+interface LastExport {
+  songs: string[];
+  output: string;
+}
 
 type Result = { info: Record<string, number | boolean> } | { outputs: string[] } | { error: string };
 
 const isUnder = (uri: vscode.Uri, folder: vscode.Uri) =>
   uri.path === folder.path || uri.path.startsWith(`${folder.path.replace(/\/$/, "")}/`);
+const parentOf = (uri: vscode.Uri) => vscode.Uri.joinPath(uri, "..");
+/** The deepest folder that all files are in. */
+function commonFolder(uris: vscode.Uri[]): vscode.Uri {
+  let folder = parentOf(uris[0]);
+  while (!uris.every((uri) => isUnder(uri, folder))) folder = parentOf(folder);
+  return folder;
+}
 const camelCase = (key: string) => key.replace(/_(\w)/g, (_, letter) => letter.toUpperCase());
 
 /** The tab that exports songs of the workspace. */
@@ -47,8 +71,6 @@ export class ExportTab implements vscode.Disposable {
     this.answers = {
       songInfo: (song: string) => this.info("vgm", [song]),
       linkInfo: (format: ExportFormat, songs: string[]) => this.info(format, songs),
-      output: async (format: ExportFormat, songs: string[]) => this.outputText(format, songs),
-      chooseOutput: (format: ExportFormat, songs: string[]) => this.chooseOutput(format, songs),
       exportSongs: (format: ExportFormat, songs: string[]) => this.exportSongs(format, songs),
     };
   }
@@ -210,52 +232,85 @@ export class ExportTab implements vscode.Disposable {
     return `${songs[0]}${error.startsWith(":") ? "" : ": "}${error}`;
   }
 
-  /** Where linked songs go: a file for a ROM, else a folder. */
-  private output(format: ExportFormat, songs: string[]): vscode.Uri {
-    const kept = this.state.get<string>(`export.${format}`);
-    if (kept) return vscode.Uri.parse(kept);
+  /** Where the dialog starts: where the same songs went last. Other songs go
+   * next to the .mml files, or if linked to the last folder. */
+  private startOf(format: ExportFormat, songs: string[]): vscode.Uri {
+    const last = this.state.get<LastExport>(`export.last.${format}`);
+    const output = last && vscode.Uri.parse(last.output);
+    if (output && String(last.songs) === String(songs)) return output;
     const uris = songs.map((song) => this.songs.get(song)!);
-    let folder = vscode.Uri.joinPath(uris[0], "..");
-    while (!uris.every((uri) => isUnder(uri, folder))) folder = vscode.Uri.joinPath(folder, "..");
-    if (format === "mdslink") return folder;
-    const { name } = path.posix.parse(uris[0].path);
-    return vscode.Uri.joinPath(folder, uris.length > 1 ? "quickrom.bin" : `${name}.bin`);
+    let folder = commonFolder(uris);
+    if (output && isLinked(format)) folder = format === "mdslink" ? output : parentOf(output);
+    if (usesFolder(format, songs)) return folder;
+    const name = songs.length > 1 ? "quickrom" : path.posix.parse(uris[0].path).name;
+    return vscode.Uri.joinPath(folder, `${name}.${FORMATS[format].types[0]}`);
   }
 
-  private outputText(format: ExportFormat, songs: string[]): string {
-    if (songs.length === 0) return "";
-    if (!isLinked(format)) return songs.length > 1 ? "Next to each song" : "Next to the song";
-    const output = this.output(format, songs);
-    if (format === "rom") return shortPath(output);
-    return shortPath(vscode.Uri.joinPath(output, "mdsseq.bin")).slice(0, -"mdsseq.bin".length) || "./";
+  /** The file or the folder to export to. */
+  private async chooseOutput(
+    format: ExportFormat,
+    songs: string[]
+  ): Promise<vscode.Uri | undefined> {
+    const { label, types } = FORMATS[format];
+    const defaultUri = this.startOf(format, songs);
+    if (!usesFolder(format, songs)) {
+      const filters = { [label]: types };
+      const title = `Export ${label}`;
+      return vscode.window.showSaveDialog({ defaultUri, filters, title, saveLabel: "Export" });
+    }
+    const folders = await vscode.window.showOpenDialog({
+      defaultUri,
+      canSelectFiles: false,
+      canSelectFolders: true,
+      title: `Folder for the ${label} files`,
+      openLabel: "Export",
+    });
+    return folders?.[0];
   }
 
-  private async chooseOutput(format: ExportFormat, songs: string[]): Promise<string> {
-    const defaultUri = this.output(format, songs);
-    const chosen =
-      format === "rom"
-        ? await vscode.window.showSaveDialog({
-            defaultUri,
-            filters: { "Genesis ROM": ["bin", "gen", "md"] },
-            title: "Genesis ROM",
-            saveLabel: "Choose",
-          })
-        : (
-            await vscode.window.showOpenDialog({
-              defaultUri,
-              canSelectFiles: false,
-              canSelectFolders: true,
-              title: "Folder for the MDSLINK files",
-              openLabel: "Choose",
-            })
-          )?.[0];
-    if (chosen) await this.state.update(`export.${format}`, chosen.toString());
-    return this.outputText(format, songs);
+  /** The files that an export writes. Songs keep their folders. */
+  private filesOf(format: ExportFormat, songs: string[], output: vscode.Uri): vscode.Uri[] {
+    if (!usesFolder(format, songs)) return [output];
+    if (format === "mdslink") return MDSLINK_FILES.map((name) => vscode.Uri.joinPath(output, name));
+    const uris = songs.map((song) => this.songs.get(song)!);
+    const folder = commonFolder(uris).path;
+    return uris.map((uri) => {
+      const file = path.posix.relative(folder, uri.path).replace(/\.[^./]*$/, `.${format}`);
+      return vscode.Uri.joinPath(output, file);
+    });
+  }
+
+  /** Asks before files are replaced that the tab did not write. */
+  private async mayReplace(files: vscode.Uri[]): Promise<boolean> {
+    const written = this.state.get<string[]>(WRITTEN, []);
+    const others = files.filter((file) => !written.includes(file.toString()));
+    const areThere = await Promise.all(others.map((file) => exists(file.fsPath)));
+    const names = others.filter((_, index) => areThere[index]).map(shortPath);
+    if (names.length === 0) return true;
+    const isOne = names.length === 1;
+    const shown = names.slice(0, MAX_NAMES);
+    if (names.length > MAX_NAMES) shown.push(`and ${names.length - MAX_NAMES} more`);
+    const message = isOne
+      ? `${names[0]} already exists and will be replaced.`
+      : `${names.length} files already exist and will be replaced.`;
+    const options = { modal: true, detail: isOne ? undefined : shown.join("\n") };
+    return (await vscode.window.showWarningMessage(message, options, "Replace")) === "Replace";
+  }
+
+  private async keepWritten(files: vscode.Uri[]): Promise<void> {
+    const written = this.state.get<string[]>(WRITTEN, []);
+    await this.state.update(WRITTEN, [...new Set([...written, ...files.map(String)])]);
   }
 
   private async exportSongs(format: ExportFormat, songs: string[]): Promise<void> {
     const { label } = FORMATS[format];
-    const run = isLinked(format) ? this.link : this.exportEach;
+    const output = await this.chooseOutput(format, songs);
+    if (!output) return;
+    const files = this.filesOf(format, songs, output);
+    const isFolder = usesFolder(format, songs);
+    if ((isFolder || !doesSaveDialogAsk) && !(await this.mayReplace(files))) return;
+    const last: LastExport = { songs, output: output.toString() };
+    await this.state.update(`export.last.${format}`, last);
     try {
       const isDone = await vscode.window.withProgress(
         {
@@ -263,7 +318,10 @@ export class ExportTab implements vscode.Disposable {
           title: `Exporting ${label}`,
           cancellable: true,
         },
-        (progress, token) => run.call(this, format, songs, token, progress)
+        (progress, token) =>
+          isLinked(format)
+            ? this.link(format, songs, output, token)
+            : this.exportEach(format, songs, files, token, progress)
       );
       if (!isDone) return;
     } catch (error) {
@@ -271,23 +329,26 @@ export class ExportTab implements vscode.Disposable {
       vscode.window.showErrorMessage(`${label} export failed: ${reason}`);
       return;
     }
-    const files = `${songs.length} ${label} file${songs.length > 1 ? "s" : ""}`;
-    const linked = `${label} to ${this.outputText(format, songs)}`;
-    vscode.window.showInformationMessage(`Exported ${isLinked(format) ? linked : files}`);
+    const what = !isLinked(format) && songs.length > 1 ? `${songs.length} ${label} files` : label;
+    const place = isFolder ? shortFolder(output) : shortPath(output);
+    vscode.window.showInformationMessage(`Exported ${what} to ${place}`);
   }
 
   /** Whether the songs were exported, and the user did not cancel it. */
   private async exportEach(
     format: ExportFormat,
     songs: string[],
+    files: vscode.Uri[],
     token: vscode.CancellationToken,
     progress: vscode.Progress<{ message?: string; increment?: number }>
   ): Promise<boolean> {
     for (const [index, song] of songs.entries()) {
       progress.report({ message: `${index + 1} / ${songs.length}` });
-      const result = await this.ask("ctrmml.exportSongs", format, [song], undefined, token);
+      await vscode.workspace.fs.createDirectory(parentOf(files[index]));
+      const result = await this.ask("ctrmml.exportSongs", format, [song], files[index], token);
       if (token.isCancellationRequested) return false;
       expectDone(result);
+      await this.keepWritten([files[index]]);
       progress.report({ increment: 100 / songs.length });
     }
     return true;
@@ -296,13 +357,14 @@ export class ExportTab implements vscode.Disposable {
   private async link(
     format: ExportFormat,
     songs: string[],
+    output: vscode.Uri,
     token: vscode.CancellationToken
   ): Promise<boolean> {
     await this.save(songs);
-    const output = this.output(format, songs);
     const result = await this.ask("ctrmml.exportSongs", format, songs, output, token);
     if (token.isCancellationRequested) return false;
     expectDone(result);
+    await this.keepWritten(this.filesOf(format, songs, output));
     return true;
   }
 
@@ -329,3 +391,7 @@ function shortPath(uri: vscode.Uri): string {
   const home = os.homedir() + path.sep;
   return shown.startsWith(home) ? `~${path.sep}${shown.slice(home.length)}` : shown;
 }
+
+/** The path of a folder, with a separator at its end. */
+const shortFolder = (uri: vscode.Uri) =>
+  shortPath(vscode.Uri.joinPath(uri, "_")).slice(0, -1) || "./";

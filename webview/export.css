@@ -10,35 +10,17 @@ body {
 
 .export-page .export-songs {
   height: auto;
-  max-height: max(200px, calc(100vh - 340px));
-}
-
-.export-output {
-  gap: 10px;
-  min-height: 40px;
-  margin-top: 14px;
-  border-top: 1px solid var(--border);
-}
-
-.export-place {
-  flex: 1;
-  text-align: right;
+  max-height: max(200px, calc(100vh - 306px));
 }
 
 .export-actions {
   justify-content: flex-end;
-  margin-top: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 .export-actions .action-btn {
   min-width: 100px;
   padding: 5px 14px;
-}
-
-.export-change {
-  flex: none;
-  padding: 3px 10px;
-  border: 1px solid;
-  border-radius: 4px;
-  cursor: pointer;
 }

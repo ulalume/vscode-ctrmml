@@ -108,7 +108,7 @@ const tests = {
     const messages = await messagesTo("ctrmml.instruments", async () => {
       await editor.edit((builder) => builder.insert(new vscode.Position(0, 0), "; a\n"));
       await pause(200);
-      await executeCommand("undo");
+      await editor.edit((builder) => builder.delete(new vscode.Range(0, 0, 1, 0)));
       await pause(200);
       await vscode.window.showTextDocument(other, { preview: false });
       await vscode.window.showTextDocument(song);
@@ -141,12 +141,12 @@ const tests = {
 
   async "refuses edits of a song that is read-only"() {
     const { showWarningMessage } = vscode.window;
-    const { document } = await vscode.window.showTextDocument(song);
+    const editor = await vscode.window.showTextDocument(song);
     const at = { line: 0, character: 0 };
     const edit = () =>
       panels.song.edit({
         uri: song.toString(),
-        version: document.version,
+        version: editor.document.version,
         edit: { start: at, end: at, text: ";" },
         startsStep: true,
       });
@@ -161,7 +161,7 @@ const tests = {
       await executeCommand("workbench.action.files.resetActiveEditorReadonlyInSession");
     }
     assert.equal(await edit(), true);
-    await executeCommand("undo");
+    await editor.edit((builder) => builder.delete(new vscode.Range(0, 0, 0, 1)));
   },
 
   async "tells a hidden view what it missed"() {
@@ -224,7 +224,11 @@ const tests = {
   },
 
   async "measures and exports the songs of the Export tab"() {
-    const { showSaveDialog, showErrorMessage } = vscode.window;
+    const dialogs = Object.fromEntries(
+      ["SaveDialog", "OpenDialog", "ErrorMessage", "InformationMessage", "WarningMessage"].map(
+        (name) => [`show${name}`, vscode.window[`show${name}`]]
+      )
+    );
     const folder = path.dirname(song.fsPath);
     const other = vscode.Uri.joinPath(song, "../sub/other.mml");
     fs.mkdirSync(path.dirname(other.fsPath));
@@ -232,7 +236,7 @@ const tests = {
     await executeCommand("ctrmml.export", song, { groupId: 0 });
     await until("songs", () => exportTab.songs.size === 2);
 
-    const { songInfo, linkInfo, output, chooseOutput, exportSongs } = exportTab.answers;
+    const { songInfo, linkInfo, exportSongs } = exportTab.answers;
     const info = await songInfo("/song.mml");
     assert(info.size > 0 && info.introSamples > 0 && info.linesUp === true);
     const linked = await linkInfo("rom", ["/song.mml"]);
@@ -240,32 +244,91 @@ const tests = {
     const bad = await linkInfo("mdslink", ["/sub/other.mml"]);
     assert.match(bad.error, /^\/sub\/other\.mml:2:\d+: MDSDRV: Instrument @77/);
 
-    assert.equal(await output("wav", ["/song.mml"]), "Next to the song");
-    assert.equal(await output("rom", ["/song.mml"]), "song.bin");
-    assert.equal(await output("rom", ["/song.mml", "/sub/other.mml"]), "quickrom.bin");
-    assert.equal(await output("mdslink", ["/song.mml"]), "./");
-    let error;
-    vscode.window.showSaveDialog = async () => vscode.Uri.joinPath(song, "../sub/game.bin");
-    vscode.window.showErrorMessage = async (message) => void (error = message);
+    const starts = [];
+    const messages = [];
+    // A parsed URI has a small drive letter.
+    const pathOf = (uri) => vscode.Uri.parse(uri.toString()).path;
+    const nameOf = (uri) => path.posix.relative(path.posix.dirname(pathOf(song)), pathOf(uri));
+    const at = (name) => vscode.Uri.joinPath(song, "..", name);
+    /** Exports with `output` chosen in the dialog, and `answer` to a question. */
+    const run = async (format, songs, output, answer = "Replace") => {
+      const show = (isFolder) => async ({ defaultUri, canSelectFolders = false }) => {
+        assert.equal(canSelectFolders, isFolder);
+        starts.push(nameOf(defaultUri));
+        return isFolder && output ? [output] : output;
+      };
+      Object.assign(vscode.window, {
+        showSaveDialog: show(false),
+        showOpenDialog: show(true),
+        showErrorMessage: async (message) => void messages.push(message),
+        showInformationMessage: async (message) => void messages.push(message),
+        async showWarningMessage(message, { modal, detail }) {
+          assert.equal(modal, true);
+          messages.push([message, detail]);
+          return answer;
+        },
+      });
+      await exportSongs(format, songs);
+      return messages.splice(0);
+    };
+    const both = ["/song.mml", "/sub/other.mml"];
+    const read = (name) => fs.readFileSync(path.join(folder, name), "latin1");
     try {
-      assert.equal(await chooseOutput("rom", ["/song.mml"]), "sub/game.bin");
-      await exportSongs("vgm", ["/song.mml"]);
-      await exportSongs("rom", ["/song.mml"]);
-      await exportSongs("mdslink", ["/song.mml"]);
-      assert.equal(error, undefined);
-      for (const name of ["song.vgm", "sub/game.bin", "mdsseq.bin", "mdspcm.bin", "mdsseq.h"]) {
+      assert.deepEqual(await run("vgm", ["/song.mml"], undefined), []);
+      const file = at("sub/take 1.vgm");
+      assert.deepEqual(await run("vgm", ["/song.mml"], file), ["Exported VGM to sub/take 1.vgm"]);
+      await run("vgm", ["/song.mml"], undefined);
+      await run("vgm", ["/sub/other.mml"], undefined);
+      assert.deepEqual(starts.splice(0), ["song.vgm", "song.vgm", "sub/take 1.vgm", "sub/other.vgm"]);
+      assert(read("sub/take 1.vgm").startsWith("Vgm "));
+
+      await run("rom", both, undefined);
+      const rom = at("sub/game.bin");
+      assert.deepEqual(await run("rom", ["/song.mml"], rom), ["Exported Genesis ROM to sub/game.bin"]);
+      await run("rom", ["/song.mml"], undefined);
+      await run("rom", both, undefined);
+      assert.deepEqual(starts.splice(0), [
+        "quickrom.bin",
+        "song.bin",
+        "sub/game.bin",
+        "sub/quickrom.bin",
+      ]);
+      assert(fs.existsSync(rom.fsPath));
+
+      const link = () => run("mdslink", ["/song.mml"], at(""));
+      assert.deepEqual(await link(), ["Exported MDSLINK to ./"]);
+      assert.deepEqual(await link(), ["Exported MDSLINK to ./"]);
+      for (const name of ["mdsseq.bin", "mdspcm.bin", "mdsseq.inc", "mdsseq.h"]) {
         assert(fs.existsSync(path.join(folder, name)), name);
       }
+      starts.length = 0;
+
+      fs.writeFileSync(other.fsPath, "A o4 c\n");
+      for (const name of ["song.wav", "sub/other.wav"]) {
+        fs.writeFileSync(path.join(folder, name), "sample");
+      }
+      const question = ["2 files already exist and will be replaced.", "song.wav\nsub/other.wav"];
+      assert.deepEqual(await run("wav", both, at(""), null), [question]);
+      assert.equal(read("song.wav"), "sample");
+      assert.deepEqual(await run("wav", both, at("")), [question, "Exported 2 WAV files to ./"]);
+      assert(read("sub/other.wav").startsWith("RIFF"));
+      assert.deepEqual(await run("wav", both, at("")), ["Exported 2 WAV files to ./"]);
+      assert.deepEqual(await run("wav", both, at("new")), ["Exported 2 WAV files to new/"]);
+      assert(read("new/sub/other.wav").startsWith("RIFF"));
+      await run("wav", both, undefined);
+      assert.deepEqual(starts, ["", "", "", "", "new"]);
+
       fs.writeFileSync(other.fsPath, "A o4 c yyy\n");
-      await exportSongs("wav", ["/song.mml", "/sub/other.mml"]);
-      assert.equal(error, "WAV export failed: sub/other.mml:1:8: unknown MML command");
+      assert.deepEqual(await run("wav", ["/sub/other.mml"], at("sub/other.wav")), [
+        "WAV export failed: sub/other.mml:1:8: unknown MML command",
+      ]);
     } finally {
-      Object.assign(vscode.window, { showSaveDialog, showErrorMessage });
+      Object.assign(vscode.window, dialogs);
     }
   },
 
   async "measures unsaved text and lists the songs that are there"() {
-    const { showErrorMessage } = vscode.window;
+    const { showErrorMessage, showSaveDialog } = vscode.window;
     const { linkInfo, songInfo, exportSongs } = exportTab.answers;
     const uri = vscode.Uri.joinPath(song, "../sub/other.mml");
     const { document } = await vscode.window.showTextDocument(uri);
@@ -282,12 +345,13 @@ const tests = {
 
     let error;
     vscode.window.showErrorMessage = async (message) => void (error = message);
+    vscode.window.showSaveDialog = async ({ defaultUri }) => defaultUri;
     // VS Code does not save over a file that changed meanwhile.
     fs.writeFileSync(uri.fsPath, "A o4 c d e f g\n");
     try {
       await exportSongs("rom", ["/sub/other.mml"]);
     } finally {
-      vscode.window.showErrorMessage = showErrorMessage;
+      Object.assign(vscode.window, { showErrorMessage, showSaveDialog });
     }
     assert.equal(error, "Genesis ROM export failed: sub/other.mml could not be saved");
     await executeCommand("workbench.action.files.revert");

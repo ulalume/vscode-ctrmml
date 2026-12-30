@@ -18,20 +18,14 @@ void startPage(
   () => {
     let view: ReturnType<typeof createExportView> | null = null;
     let choice: ExportChoice | null = null;
-    /** The choice whose place is shown, as JSON. */
-    let shown = "";
     let isReady = false;
     let isExporting = false;
 
-    const place = el("span", "muted ellipsis export-place");
-    const change = el("button", "instrument-btn export-change", "Change...");
-    change.addEventListener("click", () => void showPlace("chooseOutput"));
-    const submit = el("button", "action-btn", "Export");
+    const submit = el("button", "action-btn", "Export...");
     submit.addEventListener("click", () => void run());
     const actions = el("div", "row export-actions", submit);
-    const output = el("div", "row export-output", el("span", "", "Output"), place, change);
     const note = el("div", "muted view-note", "No .mml files");
-    const page = el("div", "export-page", output, actions);
+    const page = el("div", "export-page", actions);
     document.body.append(note, page);
     setVisible(note, false);
     setVisible(page, false);
@@ -49,26 +43,10 @@ void startPage(
       update();
     }
 
-    /** Shows where the export goes. */
-    async function showPlace(question: "output" | "chooseOutput"): Promise<void> {
-      if (!choice) return;
-      const { format, paths } = choice;
-      const asked = shown;
-      const text = await request<string>(question, format, paths);
-      if (asked !== shown) return;
-      place.textContent = text;
-      place.title = text ?? "";
-      setVisible(change, (format === "rom" || format === "mdslink") && paths.length > 0);
-    }
-
     function onChange(next: ExportChoice, nextIsReady: boolean): void {
       choice = next;
       isReady = nextIsReady;
       update();
-      const key = JSON.stringify(next);
-      if (key === shown) return;
-      shown = key;
-      void showPlace("output");
     }
 
     function onExportSongs({ songs, chosen, root }: ExportSongs): void {
