@@ -10,12 +10,26 @@ const song = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "song
 let panels;
 let exportTab;
 
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** The messages that a view is sent while `run` runs. */
+async function messagesTo(id, run) {
+  const view = panels.views.get(id);
+  const messages = [];
+  view.send = (message) => messages.push(message);
+  try {
+    await run(messages);
+  } finally {
+    delete view.send;
+  }
+  return messages;
+}
+
 /** The first truthy result of `probe`; fails after 30 seconds. */
 async function until(what, probe) {
   for (const end = Date.now() + 30_000; Date.now() < end; ) {
     const value = await probe();
     if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await pause(100);
   }
   assert.fail(`timed out: ${what}`);
 }
@@ -85,6 +99,93 @@ const tests = {
     assert(panels.isReady("ctrmml.instruments"));
   },
 
+  async "tells the views where the cursor goes"() {
+    const other = vscode.Uri.joinPath(song, "../notes.txt");
+    fs.writeFileSync(other.fsPath, "");
+    const editor = await vscode.window.showTextDocument(song, { preview: false });
+    editor.selection = new vscode.Selection(12, 1, 12, 1);
+    await pause(200);
+    const messages = await messagesTo("ctrmml.instruments", async () => {
+      await editor.edit((builder) => builder.insert(new vscode.Position(0, 0), "; a\n"));
+      await pause(200);
+      await executeCommand("undo");
+      await pause(200);
+      await vscode.window.showTextDocument(other, { preview: false });
+      await vscode.window.showTextDocument(song);
+      await pause(200);
+    });
+    assert.deepEqual(
+      messages
+        .filter(({ type }) => type === "cursor")
+        .map(({ position, isMoved }) => [position.line, position.character, isMoved]),
+      [
+        [13, 1, false],
+        [12, 1, false],
+        [12, 1, true],
+      ]
+    );
+  },
+
+  async "shows a song that is behind another tab"() {
+    const uri = song.toString();
+    const visible = () =>
+      vscode.window.visibleTextEditors.map(({ document }) => path.basename(document.fileName));
+    await vscode.window.showTextDocument(vscode.Uri.joinPath(song, "../notes.txt"));
+    assert.deepEqual(visible(), ["notes.txt"]);
+    const at = { line: 4, character: 0 };
+    await panels.song.reveal({ uri, start: at, end: at, light: false });
+    assert.deepEqual(visible(), ["notes.txt"]);
+    await panels.song.reveal({ uri, start: at, end: at, light: "lines" });
+    assert.deepEqual(visible(), ["song.mml"]);
+  },
+
+  async "refuses edits of a song that is read-only"() {
+    const { showWarningMessage } = vscode.window;
+    const { document } = await vscode.window.showTextDocument(song);
+    const at = { line: 0, character: 0 };
+    const edit = () =>
+      panels.song.edit({
+        uri: song.toString(),
+        version: document.version,
+        edit: { start: at, end: at, text: ";" },
+        startsStep: true,
+      });
+    const warnings = [];
+    vscode.window.showWarningMessage = async (message) => void warnings.push(message);
+    try {
+      await executeCommand("workbench.action.files.setActiveEditorReadonlyInSession");
+      assert.deepEqual([await edit(), await edit()], [false, false]);
+      assert.deepEqual(warnings, ["Cannot edit song.mml. It may be read-only."]);
+    } finally {
+      vscode.window.showWarningMessage = showWarningMessage;
+      await executeCommand("workbench.action.files.resetActiveEditorReadonlyInSession");
+    }
+    assert.equal(await edit(), true);
+    await executeCommand("undo");
+  },
+
+  async "tells a hidden view what it missed"() {
+    const id = "ctrmml.pianoRoll";
+    const uri = song.toString();
+    const isShown = (shown) => () => panels.views.get(id).isVisible === shown;
+    await executeCommand(`${id}.focus`);
+    await until("shown", isShown(true));
+    const messages = await messagesTo(id, async (messages) => {
+      panels.onPlayback(uri, 5);
+      await executeCommand("ctrmml.togglePianoRoll");
+      await until("hidden", isShown(false));
+      panels.onPlayback(uri, 6);
+      panels.onPlayback(uri, null);
+      assert.equal(messages.at(-1).ticks, 5);
+      await executeCommand("ctrmml.togglePianoRoll");
+      await until("the end", () => messages.at(-1).ticks === null);
+    });
+    assert.deepEqual(
+      messages.filter(({ type }) => type === "playback").map(({ ticks }) => ticks),
+      [5, null]
+    );
+  },
+
   async "gives the views the tracks, the tick at the cursor, patches and files"() {
     const { tracks, cursorTick, listPatches, listWavs, readFile } = panels.requests;
     const uri = song.toString();
@@ -147,7 +248,7 @@ const tests = {
     vscode.window.showSaveDialog = async () => vscode.Uri.joinPath(song, "../sub/game.bin");
     vscode.window.showErrorMessage = async (message) => void (error = message);
     try {
-      assert.equal(await chooseOutput("rom", ["/song.mml"]), path.join("sub", "game.bin"));
+      assert.equal(await chooseOutput("rom", ["/song.mml"]), "sub/game.bin");
       await exportSongs("vgm", ["/song.mml"]);
       await exportSongs("rom", ["/song.mml"]);
       await exportSongs("mdslink", ["/song.mml"]);
@@ -163,7 +264,49 @@ const tests = {
     }
   },
 
+  async "measures unsaved text and lists the songs that are there"() {
+    const { showErrorMessage } = vscode.window;
+    const { linkInfo, songInfo, exportSongs } = exportTab.answers;
+    const uri = vscode.Uri.joinPath(song, "../sub/other.mml");
+    const { document } = await vscode.window.showTextDocument(uri);
+    const write = async (text) => {
+      const change = new vscode.WorkspaceEdit();
+      change.replace(uri, new vscode.Range(0, 0, document.lineCount, 0), text);
+      await vscode.workspace.applyEdit(change);
+    };
+    assert.match((await linkInfo("rom", ["/sub/other.mml"])).error, /unknown MML command/);
+    await write("A o4 c\n");
+    assert.equal(document.isDirty, true);
+    const linked = () => linkInfo("rom", ["/sub/other.mml"]);
+    await until("the unsaved text", async () => !("error" in (await linked())));
+
+    let error;
+    vscode.window.showErrorMessage = async (message) => void (error = message);
+    // VS Code does not save over a file that changed meanwhile.
+    fs.writeFileSync(uri.fsPath, "A o4 c d e f g\n");
+    try {
+      await exportSongs("rom", ["/sub/other.mml"]);
+    } finally {
+      vscode.window.showErrorMessage = showErrorMessage;
+    }
+    assert.equal(error, "Genesis ROM export failed: sub/other.mml could not be saved");
+    await executeCommand("workbench.action.files.revert");
+    await executeCommand("workbench.action.closeActiveEditor");
+
+    const title = Buffer.from([0x83, 0x65, 0x83, 0x58, 0x83, 0x67]);
+    fs.writeFileSync(uri.fsPath, Buffer.concat([Buffer.from("#title "), title, Buffer.from("\nA c\n")]));
+    assert((await songInfo("/sub/other.mml")).size > 0);
+
+    await exportTab.open([uri]);
+    fs.renameSync(uri.fsPath, uri.fsPath.replace("other", "renamed"));
+    await until("the new name", () => exportTab.songs.has("/sub/renamed.mml"));
+    assert.deepEqual([...exportTab.songs.keys()].sort(), ["/song.mml", "/sub/renamed.mml"]);
+  },
+
   async "restarts the server when its settings change"() {
+    let wasStarted = false;
+    const { onServerStart } = panels;
+    panels.onServerStart = () => ((wasStarted = true), onServerStart.call(panels));
     const config = vscode.workspace.getConfiguration("ctrmml.languageServer");
     const { Workspace } = vscode.ConfigurationTarget;
     await config.update("initializationOptions", { code_lens_icons: "text" }, Workspace);
@@ -171,6 +314,7 @@ const tests = {
     await until("plain lens titles", async () =>
       (await lenses()).some(({ command }) => command.title === "Edit")
     );
+    assert(wasStarted);
   },
 };
 

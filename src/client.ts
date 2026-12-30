@@ -14,6 +14,8 @@ export interface ClientOptions {
   commands: string[];
   /** The song that plays and its tick; null once it stops. */
   onPlayback(uri: string, ticks: number | null): void;
+  /** The server started, also by itself after it failed. */
+  onStart(): void;
 }
 
 export function restartClient(options: ClientOptions): Promise<void> {
@@ -29,7 +31,7 @@ export function stopClient(): Promise<void> {
 }
 
 async function start(options: ClientOptions): Promise<void> {
-  const { storage, outputChannel, commands, onPlayback } = options;
+  const { storage, outputChannel, commands, onPlayback, onStart } = options;
   const config = vscode.workspace.getConfiguration("ctrmml.languageServer");
   let command = config.get<string>("path")?.trim();
   try {
@@ -74,8 +76,9 @@ async function start(options: ClientOptions): Promise<void> {
       onPlayback(uri, ticks);
     }
   );
-  // The song ends with the server, which cannot tell it then.
   client.onDidChangeState(({ newState }) => {
+    if (newState === State.Running) onStart();
+    // The song ends with the server, which cannot tell it then.
     if (newState !== State.Stopped || playing === null) return;
     onPlayback(playing, null);
     playing = null;

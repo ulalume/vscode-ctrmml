@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import type { FromView, ToView } from "./messages";
 import { answer, showPage } from "./page";
-import { requests } from "./requests";
+import { requests, sendMutes } from "./requests";
 import { SongFollower } from "./song";
 
 /** The views and the pages in `dist/` that they show. */
@@ -56,6 +56,12 @@ export class Panels implements vscode.Disposable {
     this.send({ type: "playback", uri, ticks });
   }
 
+  /** The language server runs, and knows nothing of the time before. */
+  onServerStart(): void {
+    void sendMutes();
+    this.send({ type: "serverStarted" });
+  }
+
   /** The editor keeps the focus. */
   async togglePianoRoll(): Promise<void> {
     if (this.views.get(PIANO_ROLL)?.isVisible) {
@@ -84,13 +90,14 @@ export class Panels implements vscode.Disposable {
 
   /** To the views in sight; the others are told when they are shown. */
   private send(message: ToView): void {
-    for (const view of this.views.values()) if (view.isListening) view.send(message);
+    for (const view of this.views.values()) view.tell(message);
   }
 
   private open(id: string, view: View): void {
     this.views.set(id, view);
     view.onShow = () => {
       this.song.greet((message) => view.send(message));
+      view.tellMissed();
       if (id === INSTRUMENTS) this.sendLine(view);
     };
     view.onClose = () => {
@@ -120,6 +127,8 @@ class View {
   onShow = () => {};
   onClose = () => {};
   onMessage: (message: OneWay) => Promise<void> | void = () => {};
+  /** What happened while the page was hidden, by type. */
+  private readonly missed = new Map<string, ToView>();
   /** Edits and undo steps run one after another. */
   private queue: Promise<void> = Promise.resolve();
 
@@ -147,6 +156,22 @@ class View {
 
   send(message: ToView): void {
     void this.view.webview.postMessage(message);
+  }
+
+  /** Sends a message if the page is in sight. */
+  tell(message: ToView): void {
+    const { type } = message;
+    if (this.isListening) return this.send(message);
+    if (!this.isReady) return;
+    if (type === "playback" && message.ticks !== null) this.missed.delete(type);
+    else if (["playback", "wavChanged", "serverStarted"].includes(type)) {
+      this.missed.set(type, message);
+    }
+  }
+
+  tellMissed(): void {
+    for (const message of this.missed.values()) this.send(message);
+    this.missed.clear();
   }
 
   private receive(message: FromView): void {

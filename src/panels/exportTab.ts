@@ -2,6 +2,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { askServer } from "../client";
+import { exists } from "../server";
 import type { ExportFormat, FromView, ToView } from "./messages";
 import { answer, showPage, type Answers } from "./page";
 
@@ -68,6 +69,11 @@ export class ExportTab implements vscode.Disposable {
     } else {
       this.panel = this.createPanel();
     }
+  }
+
+  /** The language server runs: it measures what it could not before. */
+  onServerStart(): void {
+    if (this.panel) this.onChange(() => (this.isAllStale = true));
   }
 
   private createPanel(): vscode.WebviewPanel {
@@ -154,7 +160,10 @@ export class ExportTab implements vscode.Disposable {
   /** The songs of the workspace, and those of the targets that are not in it. */
   private async listSongs(): Promise<void> {
     const found = await vscode.workspace.findFiles("**/*.[mM][mM][lL]", "**/node_modules/**");
-    const others = this.targets.filter((uri) => /\.mml$/i.test(uri.path));
+    const others: vscode.Uri[] = [];
+    for (const uri of this.targets) {
+      if (/\.mml$/i.test(uri.path) && (await exists(uri.fsPath))) others.push(uri);
+    }
     this.songs = new Map([...found, ...others].map((uri) => [this.pathOf(uri), uri]));
   }
 
@@ -165,23 +174,24 @@ export class ExportTab implements vscode.Disposable {
     return `/${vscode.workspace.asRelativePath(uri).replace(/^\//, "")}`;
   }
 
+  /** Null without an answer of the server. */
   private async ask(
     command: string,
     format: ExportFormat,
     songs: string[],
     output?: vscode.Uri,
     token?: vscode.CancellationToken
-  ): Promise<Result> {
+  ): Promise<Result | null> {
     const uris = songs.map((song) => this.songs.get(song)!.toString());
     const args = [FORMATS[format].server, uris, ...(output ? [output.toString()] : [])];
     const result = (await askServer(command, args, token)) as Result | null;
-    if (!result) return { error: "The language server does not answer." };
-    return "error" in result ? { error: this.shownError(result.error, songs) } : result;
+    if (!result || !("error" in result)) return result;
+    return { error: this.shownError(result.error, songs) };
   }
 
   private async info(format: ExportFormat, songs: string[]): Promise<unknown> {
     const result = await this.ask("ctrmml.exportInfo", format, songs);
-    if (!("info" in result)) return result;
+    if (!result || !("info" in result)) return result;
     return Object.fromEntries(
       Object.entries(result.info).map(([key, value]) => [camelCase(key), value])
     );
@@ -277,7 +287,7 @@ export class ExportTab implements vscode.Disposable {
       progress.report({ message: `${index + 1} / ${songs.length}` });
       const result = await this.ask("ctrmml.exportSongs", format, [song], undefined, token);
       if (token.isCancellationRequested) return false;
-      if ("error" in result) throw new Error(result.error);
+      expectDone(result);
       progress.report({ increment: 100 / songs.length });
     }
     return true;
@@ -292,17 +302,25 @@ export class ExportTab implements vscode.Disposable {
     const output = this.output(format, songs);
     const result = await this.ask("ctrmml.exportSongs", format, songs, output, token);
     if (token.isCancellationRequested) return false;
-    if ("error" in result) throw new Error(result.error);
+    expectDone(result);
     return true;
   }
 
   /** The linkers read files. */
   private async save(songs: string[]): Promise<void> {
-    const uris = songs.map((song) => this.songs.get(song)!.toString());
-    for (const document of vscode.workspace.textDocuments) {
-      if (document.isDirty && uris.includes(document.uri.toString())) await document.save();
+    for (const song of songs) {
+      const uri = this.songs.get(song)!.toString();
+      const document = vscode.workspace.textDocuments.find((each) => each.uri.toString() === uri);
+      if (document?.isDirty && !(await document.save())) {
+        throw new Error(`${song} could not be saved`);
+      }
     }
   }
+}
+
+function expectDone(result: Result | null): void {
+  if (!result) throw new Error("the language server does not answer");
+  if ("error" in result) throw new Error(result.error);
 }
 
 /** A path in the workspace, or one from the home folder. */

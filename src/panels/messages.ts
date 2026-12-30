@@ -29,7 +29,8 @@ export type ToView =
   | { type: "text"; uri: string; version: number; text: string }
   /** The song to show; null without one. */
   | { type: "show"; uri: string | null }
-  | { type: "cursor"; position: Position }
+  /** `isMoved` is false if only an edit shifted it. */
+  | { type: "cursor"; position: Position; isMoved: boolean }
   | { type: "closed"; uri: string }
   /** The answer to an edit, after the text it made. */
   | { type: "edited"; uri: string; isApplied: boolean }
@@ -39,6 +40,7 @@ export type ToView =
   | { type: "playback"; uri: string; ticks: number | null }
   /** WAV files came, went or changed. */
   | { type: "wavChanged" }
+  | { type: "serverStarted" }
   | ({ type: "exportSongs" } & ExportSongs)
   /** Songs changed that may be in an export; null for all. */
   | { type: "exportStale"; paths: string[] | null }

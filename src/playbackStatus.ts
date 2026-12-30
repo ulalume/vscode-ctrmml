@@ -14,6 +14,8 @@ export class PlaybackStatus implements vscode.Disposable {
 
   constructor() {
     Object.assign(this.item, { name: "ctrmml Playback", tooltip: "Stop", command: "ctrmml.stop" });
+    // The key outlives the extension host.
+    void vscode.commands.executeCommand("setContext", "ctrmml.isPlaying", false);
   }
 
   /** The end that follows is not that of a song that starts again. */

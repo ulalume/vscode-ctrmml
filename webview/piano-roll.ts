@@ -146,6 +146,7 @@ void startPage(() => {
     },
     onText: compileSoon,
     onCursor: showCursorSoon,
+    onServerStart: () => void compile(),
     onPlayback(uri, ticks) {
       const wasPlaying = playing;
       playing = ticks === null ? null : uri;

@@ -12,6 +12,12 @@ function inSong(song: string, file: string): vscode.Uri {
     : vscode.Uri.joinPath(uri, "..", file.replaceAll("\\", "/"));
 }
 
+type Mutes = [chip: number, mask: number][];
+let mutes: Mutes = [];
+
+/** Tells the server which channels are silent. */
+export const sendMutes = () => askServer("ctrmml.setMutes", mutes);
+
 /** The questions of the views, by name. */
 export const requests: Answers = {
   readFile: async (song: string, file: string) =>
@@ -33,7 +39,10 @@ export const requests: Answers = {
   tracks: (song: string) => askServer("ctrmml.tracks", [song]),
   cursorTick: (song: string, line: number, character: number) =>
     askServer("ctrmml.cursorTick", [song, line, character]),
-  setMutes: (masks: [chip: number, mask: number][]) => askServer("ctrmml.setMutes", masks),
+  setMutes(masks: Mutes) {
+    mutes = masks;
+    return sendMutes();
+  },
 
   savePatch,
   /** The channel is the first one that plays samples. */

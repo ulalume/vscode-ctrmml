@@ -10,10 +10,12 @@ export interface SongEvents {
   onSong?(): void;
   /** The text changed, but not by an edit of the page. */
   onText?(): void;
-  onCursor?(): void;
+  /** `isMoved` is false if only an edit shifted it. */
+  onCursor?(isMoved: boolean): void;
   onEditInstrument?(line: number): void;
   onPlayback?(uri: string, ticks: number | null): void;
   onWavChange?(): void;
+  onServerStart?(): void;
   onExportSongs?(message: ExportSongs): void;
   /** Songs of the Export tab changed; null for all. */
   onExportStale?(paths: string[] | null): void;
@@ -89,7 +91,7 @@ function receive(message: ToView): void {
       return events?.onSong?.();
     case "cursor":
       position = message.position;
-      return events?.onCursor?.();
+      return events?.onCursor?.(message.isMoved);
     case "closed":
       mirrors.delete(message.uri);
       return;
@@ -101,6 +103,8 @@ function receive(message: ToView): void {
       return events?.onPlayback?.(message.uri, message.ticks);
     case "wavChanged":
       return events?.onWavChange?.();
+    case "serverStarted":
+      return events?.onServerStart?.();
     case "exportSongs":
       return events?.onExportSongs?.(message);
     case "exportStale":

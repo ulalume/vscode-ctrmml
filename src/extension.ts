@@ -49,6 +49,10 @@ export async function activate(context: vscode.ExtensionContext) {
         panels.onPlayback(uri, ticks);
         playback.onPlayback(uri, ticks);
       },
+      onStart: () => {
+        panels.onServerStart();
+        exportTab.onServerStart();
+      },
     });
   let timer: NodeJS.Timeout | undefined;
   context.subscriptions.push(
