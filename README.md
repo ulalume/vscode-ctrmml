@@ -13,6 +13,10 @@ If you prefer Zed, see https://github.com/ulalume/zed-ctrmml
 - Chord, dyad, and (opt-in) arpeggio completions on track lines; chord bodies are stacked upward by default.
 - Measure fill: typing `|` offers rests to complete the current measure.
 - FM instrument completion: auto-scan workspace for instrument files (.dmp, .fui, .fur, .gin, .ginpkg, etc.) and insert FM parameters as MML. Multi-patch files use two-step selection (file → patch). Re-picking a patch replaces the previously inserted parameter block.
+- Instruments view in the secondary side bar: the FM, PSG, PCM and 2op instruments of the song in an editor, with a keyboard to try them. The Edit lens above a definition opens it.
+- MML Help view: the documentation of the command at the cursor.
+- License view: a form for the title, the authors and the license.
+- Piano Roll view in the panel: the notes of the song, the playback position, and channels to mute.
 - Status bar and Command Palette: play, play from cursor, stop, export vgm/wav, mdslink, quickrom.
 
 ## Usage
@@ -57,18 +61,22 @@ Or use the UI:
 
 ## Build
 
+Needs Emscripten, CMake and wasm-pack.
+
 ```sh
 npm ci
+npm run shared   # fills vendor/ from megamml and ctrmml-cmd
 npm run compile
-npm test  # opens a VS Code window
+npm test         # opens a VS Code window
 ```
 
 ## Dependencies
 
 - language-server: https://github.com/ulalume/language-server-ctrmml
 - cmd: https://github.com/ulalume/ctrmml-cmd
+- views: https://github.com/ulalume/megamml (`shared/`)
 - ym2612_format: https://github.com/ulalume/ym2612_format
 
 ## License
 
-MIT
+MIT. The licenses of the components are in [licenses/THIRD_PARTY_NOTICES.md](licenses/THIRD_PARTY_NOTICES.md).
