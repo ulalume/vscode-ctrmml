@@ -17,7 +17,7 @@ If you prefer Zed, see https://github.com/ulalume/zed-ctrmml
 - MML Help view: the documentation of the command at the cursor.
 - License view: a form for the title, the authors and the license.
 - Piano Roll view in the panel: the notes of the song, the playback position, and channels to mute.
-- Buttons at the top right of the editor: play, play from cursor, stop and the piano roll. Its `...` menu exports VGM and WAV files and runs QuickROM and Mdslink.
+- Buttons at the top right of the editor: play, play from cursor, stop, the piano roll and the export of VGM and WAV files, QuickROM and Mdslink.
 
 ## Usage
 

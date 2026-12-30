@@ -90,6 +90,13 @@
           "fontPath": "dist/codicon.ttf",
           "fontCharacter": "\\ead7"
         }
+      },
+      "ctrmml-export": {
+        "description": "Export",
+        "default": {
+          "fontPath": "dist/codicon.ttf",
+          "fontCharacter": "\\ec74"
+        }
       }
     },
     "commands": [
@@ -168,6 +175,13 @@
         "category": "ctrmml"
       }
     ],
+    "submenus": [
+      {
+        "id": "ctrmml.export",
+        "label": "Export",
+        "icon": "$(ctrmml-export)"
+      }
+    ],
     "menus": {
       "editor/title": [
         {
@@ -191,23 +205,26 @@
           "group": "navigation@3"
         },
         {
-          "command": "ctrmml.exportVgm",
+          "submenu": "ctrmml.export",
           "when": "resourceLangId == ctrmml && resourceScheme == file",
-          "group": "1_export@1"
+          "group": "navigation@4"
+        }
+      ],
+      "ctrmml.export": [
+        {
+          "command": "ctrmml.exportVgm",
+          "group": "1_file@1"
         },
         {
           "command": "ctrmml.exportWav",
-          "when": "resourceLangId == ctrmml && resourceScheme == file",
-          "group": "1_export@2"
+          "group": "1_file@2"
         },
         {
           "command": "ctrmml.quickromMenu",
-          "when": "resourceLangId == ctrmml && resourceScheme == file",
           "group": "2_link@1"
         },
         {
           "command": "ctrmml.mdslinkMenu",
-          "when": "resourceLangId == ctrmml && resourceScheme == file",
           "group": "2_link@2"
         }
       ]
