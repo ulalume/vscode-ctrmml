@@ -14,6 +14,17 @@ export interface Edit {
 /** What of a revealed place lights up. */
 export type Light = "lines" | "text" | false;
 
+/** The songs to export, as paths in the tree of the Export tab. */
+export interface ExportSongs {
+  songs: string[];
+  /** The songs to choose; null for those that are. */
+  chosen: string[] | null;
+  /** The song or folder to show. */
+  root?: string;
+}
+
+export type ExportFormat = "vgm" | "wav" | "rom" | "mdslink";
+
 export type ToView =
   | { type: "text"; uri: string; version: number; text: string }
   /** The song to show; null without one. */
@@ -28,6 +39,9 @@ export type ToView =
   | { type: "playback"; uri: string; ticks: number | null }
   /** WAV files came, went or changed. */
   | { type: "wavChanged" }
+  | ({ type: "exportSongs" } & ExportSongs)
+  /** Songs changed that may be in an export; null for all. */
+  | { type: "exportStale"; paths: string[] | null }
   | { type: "answer"; id: number; value: unknown };
 
 export type FromView =

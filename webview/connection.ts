@@ -1,4 +1,4 @@
-import type { FromView, Light, Position, ToView } from "../src/panels/messages.ts";
+import type { ExportSongs, FromView, Light, Position, ToView } from "../src/panels/messages.ts";
 import { SongMirror } from "./song-mirror.ts";
 
 declare function acquireVsCodeApi(): { postMessage(message: FromView): void };
@@ -7,13 +7,16 @@ const vscode = acquireVsCodeApi();
 /** What a page hears of the song beside it. */
 export interface SongEvents {
   /** Another song is shown, or none. */
-  onSong(): void;
+  onSong?(): void;
   /** The text changed, but not by an edit of the page. */
-  onText(): void;
+  onText?(): void;
   onCursor?(): void;
   onEditInstrument?(line: number): void;
   onPlayback?(uri: string, ticks: number | null): void;
   onWavChange?(): void;
+  onExportSongs?(message: ExportSongs): void;
+  /** Songs of the Export tab changed; null for all. */
+  onExportStale?(paths: string[] | null): void;
 }
 
 const mirrors = new Map<string, SongMirror>();
@@ -58,7 +61,7 @@ function mirrorOf(of: string): SongMirror {
       (version, edit, startsStep) =>
         vscode.postMessage({ type: "edit", uri: of, version, edit, startsStep }),
       () => {
-        if (of === uri) events?.onText();
+        if (of === uri) events?.onText?.();
       }
     );
     mirrors.set(of, mirror);
@@ -83,7 +86,7 @@ function receive(message: ToView): void {
       if (message.uri === uri) return;
       uri = message.uri;
       position = { line: 0, character: 0 };
-      return events?.onSong();
+      return events?.onSong?.();
     case "cursor":
       position = message.position;
       return events?.onCursor?.();
@@ -98,6 +101,10 @@ function receive(message: ToView): void {
       return events?.onPlayback?.(message.uri, message.ticks);
     case "wavChanged":
       return events?.onWavChange?.();
+    case "exportSongs":
+      return events?.onExportSongs?.(message);
+    case "exportStale":
+      return events?.onExportStale?.(message.paths);
     case "answer":
       answers.get(message.id)?.(message.value);
       answers.delete(message.id);
@@ -116,6 +123,6 @@ export function connect(handlers: SongEvents, isTyping: () => boolean): void {
     event.preventDefault();
     void runInEditor(isUndo && !shiftKey ? "undo" : "redo");
   });
-  handlers.onSong();
+  handlers.onSong?.();
   vscode.postMessage({ type: "ready" });
 }

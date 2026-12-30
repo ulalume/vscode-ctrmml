@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { restartClient, runOnServer, stopClient } from "./client";
-import { songCommands } from "./commands";
+import { songCommands, songInEditor } from "./commands";
+import { ExportTab } from "./panels/exportTab";
 import { Panels } from "./panels/views";
 import { PlaybackStatus } from "./playbackStatus";
 
@@ -10,10 +11,14 @@ const RESTART_DELAY_MS = 400;
 const RESTART_SETTINGS = ["path", "args", "env"].map((name) => `ctrmml.languageServer.${name}`);
 
 /** Gives the views to the tests. */
-export async function activate(context: vscode.ExtensionContext): Promise<Panels | undefined> {
+export async function activate(context: vscode.ExtensionContext) {
   const panels = new Panels(context.extensionUri);
   const playback = new PlaybackStatus();
-  context.subscriptions.push(panels, playback);
+  const exportTab = new ExportTab(
+    vscode.Uri.joinPath(context.extensionUri, "dist"),
+    context.workspaceState
+  );
+  context.subscriptions.push(panels, playback, exportTab);
   const commands = {
     ...songCommands,
     "ctrmml.stop": () => {
@@ -21,6 +26,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<Panels
       return songCommands["ctrmml.stop"]();
     },
     "ctrmml.togglePianoRoll": () => panels.togglePianoRoll(),
+    /** The Explorer gives what is under the pointer, and all that is selected. */
+    "ctrmml.export": (target?: vscode.Uri, selected?: unknown) => {
+      const song = target ?? songInEditor();
+      return exportTab.open(Array.isArray(selected) ? selected : song ? [song] : []);
+    },
     // The lenses of `@N` definitions; every argument is a string.
     "mml.editInstrument": (uri: string, line: string) => panels.editInstrument(uri, Number(line)),
     "mml.previewPatch": (...args: string[]) => runOnServer("mml.previewPatch", args),
@@ -52,7 +62,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Panels
     { dispose: () => clearTimeout(timer) }
   );
   await restart();
-  return context.extensionMode === vscode.ExtensionMode.Test ? panels : undefined;
+  return context.extensionMode === vscode.ExtensionMode.Test ? { panels, exportTab } : undefined;
 }
 
 export const deactivate = stopClient;

@@ -37,7 +37,9 @@ const builds = [
   },
   {
     ...page,
-    entryPoints: ["instruments", "help", "license", "piano-roll"].map((name) => `webview/${name}.ts`),
+    entryPoints: ["instruments", "help", "license", "piano-roll", "export"].map(
+      (name) => `webview/${name}.ts`
+    ),
     splitting: true,
     chunkNames: "chunks/[hash]",
     assetNames: "[name]",

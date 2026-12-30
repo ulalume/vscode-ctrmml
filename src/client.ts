@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { LanguageClient, State } from "vscode-languageclient/node";
+import { ExecuteCommandRequest, LanguageClient, State } from "vscode-languageclient/node";
 import { exists, installedServer } from "./server";
 
 let client: LanguageClient | undefined;
@@ -99,10 +99,14 @@ export function isServerRunning(): boolean {
 }
 
 /** The result of a server command; null if the server fails or does not run. */
-export async function askServer(command: string, args: unknown[]): Promise<unknown> {
+export async function askServer(
+  command: string,
+  args: unknown[],
+  token?: vscode.CancellationToken
+): Promise<unknown> {
   if (!client?.isRunning()) return null;
   return client
-    .sendRequest("workspace/executeCommand", { command, arguments: args })
+    .sendRequest(ExecuteCommandRequest.type, { command, arguments: args }, token)
     .catch(() => null);
 }
 

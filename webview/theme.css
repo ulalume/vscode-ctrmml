@@ -98,6 +98,10 @@ select.field,
   background: var(--vscode-button-hoverBackground);
 }
 
+.action-btn:disabled {
+  opacity: 0.4;
+}
+
 .instrument-btn {
   background: var(--vscode-button-secondaryBackground);
   color: var(--vscode-button-secondaryForeground);
@@ -106,6 +110,10 @@ select.field,
 
 .instrument-btn:hover {
   background: var(--vscode-button-secondaryHoverBackground);
+}
+
+[data-theme="dark"] input:is([type="checkbox"], [type="radio"]) {
+  color-scheme: dark;
 }
 
 .segmented label:has(:checked) {

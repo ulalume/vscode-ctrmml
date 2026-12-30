@@ -18,13 +18,17 @@ function followTheme(): void {
   setTheme(isLight ? "light" : "dark");
 }
 
-/** Makes the page once the language core is there, and connects it to the song. */
-export async function startPage(create: () => SongEvents): Promise<void> {
+/** Makes the page and connects it to the extension. The language core is there
+ * unless the page goes without it. */
+export async function startPage(
+  create: () => SongEvents,
+  { needsLangCore = true } = {}
+): Promise<void> {
   followTheme();
   new MutationObserver(followTheme).observe(document.body, {
     attributes: true,
     attributeFilter: ["class", "data-vscode-theme-id"],
   });
-  await initLangCore();
+  if (needsLangCore) await initLangCore();
   connect(create(), () => isTypingContext(document.activeElement));
 }

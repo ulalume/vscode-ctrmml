@@ -8,6 +8,7 @@ const extension = vscode.extensions.getExtension("ulalume.vscode-ctrmml");
 const song = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "song.mml");
 
 let panels;
+let exportTab;
 
 /** The first truthy result of `probe`; fails after 30 seconds. */
 async function until(what, probe) {
@@ -121,6 +122,47 @@ const tests = {
     }
   },
 
+  async "measures and exports the songs of the Export tab"() {
+    const { showSaveDialog, showErrorMessage } = vscode.window;
+    const folder = path.dirname(song.fsPath);
+    const other = vscode.Uri.joinPath(song, "../sub/other.mml");
+    fs.mkdirSync(path.dirname(other.fsPath));
+    fs.writeFileSync(other.fsPath, "#platform mdsdrv\nA @77 c4\n");
+    await executeCommand("ctrmml.export", song, { groupId: 0 });
+    await until("songs", () => exportTab.songs.size === 2);
+
+    const { songInfo, linkInfo, output, chooseOutput, exportSongs } = exportTab.answers;
+    const info = await songInfo("/song.mml");
+    assert(info.size > 0 && info.introSamples > 0 && info.linesUp === true);
+    const linked = await linkInfo("rom", ["/song.mml"]);
+    assert.equal(linked.driverSize, 32768);
+    const bad = await linkInfo("mdslink", ["/sub/other.mml"]);
+    assert.match(bad.error, /^\/sub\/other\.mml:2:\d+: MDSDRV: Instrument @77/);
+
+    assert.equal(await output("wav", ["/song.mml"]), "Next to the song");
+    assert.equal(await output("rom", ["/song.mml"]), "song.bin");
+    assert.equal(await output("rom", ["/song.mml", "/sub/other.mml"]), "quickrom.bin");
+    assert.equal(await output("mdslink", ["/song.mml"]), "./");
+    let error;
+    vscode.window.showSaveDialog = async () => vscode.Uri.joinPath(song, "../sub/game.bin");
+    vscode.window.showErrorMessage = async (message) => void (error = message);
+    try {
+      assert.equal(await chooseOutput("rom", ["/song.mml"]), path.join("sub", "game.bin"));
+      await exportSongs("vgm", ["/song.mml"]);
+      await exportSongs("rom", ["/song.mml"]);
+      await exportSongs("mdslink", ["/song.mml"]);
+      assert.equal(error, undefined);
+      for (const name of ["song.vgm", "sub/game.bin", "mdsseq.bin", "mdspcm.bin", "mdsseq.h"]) {
+        assert(fs.existsSync(path.join(folder, name)), name);
+      }
+      fs.writeFileSync(other.fsPath, "A o4 c yyy\n");
+      await exportSongs("wav", ["/song.mml", "/sub/other.mml"]);
+      assert.equal(error, "WAV export failed: sub/other.mml:1:8: unknown MML command");
+    } finally {
+      Object.assign(vscode.window, { showSaveDialog, showErrorMessage });
+    }
+  },
+
   async "restarts the server when its settings change"() {
     const config = vscode.workspace.getConfiguration("ctrmml.languageServer");
     const { Workspace } = vscode.ConfigurationTarget;
@@ -134,7 +176,7 @@ const tests = {
 
 exports.run = async () => {
   await vscode.window.showTextDocument(song);
-  panels = await extension.activate();
+  ({ panels, exportTab } = await extension.activate());
   let failed = 0;
   for (const [name, test] of Object.entries(tests)) {
     try {

@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import type { FromView, ToView } from "./messages";
+import { answer, showPage } from "./page";
 import { requests } from "./requests";
 import { SongFollower } from "./song";
 
@@ -128,9 +129,8 @@ class View {
     page: string
   ) {
     const { webview } = view;
-    webview.options = { enableScripts: true, localResourceRoots: [root] };
     webview.onDidReceiveMessage((message: FromView) => this.receive(message));
-    webview.html = html(webview, root, page);
+    showPage(webview, root, page);
     view.onDidChangeVisibility(() => {
       if (this.isListening) this.onShow();
     });
@@ -154,35 +154,9 @@ class View {
       this.isReady = true;
       this.onShow();
     } else if (message.type === "request") {
-      const { id, name, args } = message;
-      void requests[name](...args)
-        .catch(() => null)
-        .then((value) => this.send({ type: "answer", id, value: value ?? null }));
+      void answer(this.view.webview, requests, message);
     } else {
       this.queue = this.queue.then(() => this.onMessage(message)).catch(() => {});
     }
   }
-}
-
-function html(webview: vscode.Webview, root: vscode.Uri, page: string): string {
-  const { cspSource } = webview;
-  const policy = [
-    "default-src 'none'",
-    `script-src ${cspSource} 'wasm-unsafe-eval'`,
-    `style-src ${cspSource} 'unsafe-inline'`,
-    `font-src ${cspSource}`,
-    `img-src ${cspSource} data:`,
-    `connect-src ${cspSource}`,
-  ].join("; ");
-  return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="${policy}" />
-    <base href="${webview.asWebviewUri(root)}/" />
-    <link rel="stylesheet" href="${page}.css" />
-    <script type="module" src="${page}.js"></script>
-  </head>
-  <body></body>
-</html>`;
 }

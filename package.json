@@ -125,6 +125,12 @@
         "icon": "$(piano)"
       },
       {
+        "command": "ctrmml.export",
+        "title": "Export...",
+        "category": "ctrmml",
+        "icon": "$(ctrmml-export)"
+      },
+      {
         "command": "ctrmml.exportVgm",
         "title": "Export VGM",
         "category": "ctrmml"
@@ -175,13 +181,6 @@
         "category": "ctrmml"
       }
     ],
-    "submenus": [
-      {
-        "id": "ctrmml.export",
-        "label": "Export",
-        "icon": "$(ctrmml-export)"
-      }
-    ],
     "menus": {
       "editor/title": [
         {
@@ -205,27 +204,16 @@
           "group": "navigation@3"
         },
         {
-          "submenu": "ctrmml.export",
+          "command": "ctrmml.export",
           "when": "resourceLangId == ctrmml && resourceScheme == file",
           "group": "navigation@4"
         }
       ],
-      "ctrmml.export": [
+      "explorer/context": [
         {
-          "command": "ctrmml.exportVgm",
-          "group": "1_file@1"
-        },
-        {
-          "command": "ctrmml.exportWav",
-          "group": "1_file@2"
-        },
-        {
-          "command": "ctrmml.quickromMenu",
-          "group": "2_link@1"
-        },
-        {
-          "command": "ctrmml.mdslinkMenu",
-          "group": "2_link@2"
+          "command": "ctrmml.export",
+          "when": "resourceScheme == file && (resourceLangId == ctrmml || explorerResourceIsFolder && ctrmml.isActive)",
+          "group": "3_export"
         }
       ]
     },

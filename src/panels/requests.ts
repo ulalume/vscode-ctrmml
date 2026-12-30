@@ -2,6 +2,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { askServer } from "../client";
 import { savePatch } from "../patches";
+import type { Answers } from "./page";
 
 /** A path as a song has it: in the folder of the song, or absolute. */
 function inSong(song: string, file: string): vscode.Uri {
@@ -11,8 +12,8 @@ function inSong(song: string, file: string): vscode.Uri {
     : vscode.Uri.joinPath(uri, "..", file.replaceAll("\\", "/"));
 }
 
-/** The questions of the views, by name. A failure is answered with null. */
-export const requests: Record<string, (...args: any[]) => Promise<unknown>> = {
+/** The questions of the views, by name. */
+export const requests: Answers = {
   readFile: async (song: string, file: string) =>
     new Uint8Array(await vscode.workspace.fs.readFile(inSong(song, file))).buffer,
 

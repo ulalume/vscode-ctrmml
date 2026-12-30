@@ -18,6 +18,12 @@ const onSong =
     return runOnServer(command, [editor.document.uri.toString(), ...cursor]);
   };
 
+/** The song in the active editor. */
+export function songInEditor(): vscode.Uri | undefined {
+  const document = vscode.window.activeTextEditor?.document;
+  return document?.languageId === "ctrmml" ? document.uri : undefined;
+}
+
 /** Lets the user pick one of `items`, which map labels to commands. */
 const menu = (placeHolder: string, items: Record<string, string>) => async () => {
   if (!isServerRunning()) return;
