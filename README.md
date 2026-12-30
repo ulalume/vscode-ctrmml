@@ -17,15 +17,16 @@ If you prefer Zed, see https://github.com/ulalume/zed-ctrmml
 - MML Help view: the documentation of the command at the cursor.
 - License view: a form for the title, the authors and the license.
 - Piano Roll view in the panel: the notes of the song, the playback position, and channels to mute.
-- Status bar and Command Palette: play, play from cursor, stop, export vgm/wav, mdslink, quickrom.
+- Buttons at the top right of the editor: play, play from cursor, stop and the piano roll. Its `...` menu exports VGM and WAV files and runs QuickROM and Mdslink.
 
 ## Usage
 
-- Run commands from the status bar or the Command Palette in an `.mml` file.
+- Every command is in the Command Palette too, under `ctrmml`.
+- The status bar names the song that plays. Click it to stop.
 - Default keyboard shortcuts:
-  - Play: macOS `Cmd + Alt + Shift + P`, Windows/Linux `Ctrl + Alt + Shift + P`.
-  - Play from cursor: macOS `Cmd + Alt + P`, Windows/Linux `Ctrl + Alt + P`.
-  - Stop: macOS `Cmd + Alt + .`, Windows/Linux `Ctrl + Alt + .`.
+  - Play: `Shift + F5`, or macOS `Cmd + Alt + Shift + P`, Windows/Linux `Ctrl + Alt + Shift + P`.
+  - Play from cursor: `F5`, or macOS `Cmd + Alt + P`, Windows/Linux `Ctrl + Alt + P`.
+  - Stop: `F5` while a song plays, or macOS `Cmd + Alt + .`, Windows/Linux `Ctrl + Alt + .`.
 
 ## Settings
 

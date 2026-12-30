@@ -1,17 +1,21 @@
 import * as vscode from "vscode";
 import { isServerRunning, runOnServer } from "./client";
 
-/** Runs a server command on the song in the active editor. Without one the
- * server takes the document it saw last. */
+/** Runs a server command on the song in the active editor, or on the one that a
+ * menu names. Without one the server takes the document it saw last. */
 const onSong =
   (command: string, withCursor = false) =>
-  (...args: unknown[]) => {
-    const editor = vscode.window.activeTextEditor;
-    if (args.length === 0 && editor?.document.languageId === "ctrmml") {
-      const { line, character } = editor.selection.active;
-      args = [editor.document.uri.toString(), ...(withCursor ? [line, character] : [])];
-    }
-    return runOnServer(command, args);
+  (song?: vscode.Uri) => {
+    const { activeTextEditor, visibleTextEditors } = vscode.window;
+    const editor = song
+      ? [activeTextEditor, ...visibleTextEditors].find(
+          (each) => each?.document.uri.toString() === song.toString()
+        )
+      : activeTextEditor;
+    if (editor?.document.languageId !== "ctrmml") return runOnServer(command, []);
+    const { line, character } = editor.selection.active;
+    const cursor = withCursor ? [line, character] : [];
+    return runOnServer(command, [editor.document.uri.toString(), ...cursor]);
   };
 
 /** Lets the user pick one of `items`, which map labels to commands. */
@@ -27,24 +31,20 @@ export const songCommands = {
   "ctrmml.stop": onSong("ctrmml.stop"),
   "ctrmml.exportVgm": onSong("ctrmml.exportVgm"),
   "ctrmml.exportWav": onSong("ctrmml.exportWav"),
-  "ctrmml.exportMenu": menu("ctrmml: export", {
-    "Export VGM": "ctrmml.exportVgm",
-    "Export WAV": "ctrmml.exportWav",
-  }),
   "ctrmml.mdslinkFile": onSong("ctrmml.mdslinkFile"),
   "ctrmml.mdslinkDirectory": onSong("ctrmml.mdslinkDirectory"),
   "ctrmml.mdslinkFromConfig": onSong("ctrmml.mdslinkFromConfig"),
-  "ctrmml.mdslinkMenu": menu("ctrmml: mdslink", {
-    "mdslink file": "ctrmml.mdslinkFile",
-    "mdslink directory": "ctrmml.mdslinkDirectory",
-    "mdslink from mdslink.json": "ctrmml.mdslinkFromConfig",
+  "ctrmml.mdslinkMenu": menu("Mdslink", {
+    File: "ctrmml.mdslinkFile",
+    Directory: "ctrmml.mdslinkDirectory",
+    "From mdslink.json": "ctrmml.mdslinkFromConfig",
   }),
   "ctrmml.quickromFile": onSong("ctrmml.quickromFile"),
   "ctrmml.quickromDirectory": onSong("ctrmml.quickromDirectory"),
   "ctrmml.quickromFromConfig": onSong("ctrmml.quickromFromConfig"),
-  "ctrmml.quickromMenu": menu("ctrmml: quickrom", {
-    "quickrom file": "ctrmml.quickromFile",
-    "quickrom directory": "ctrmml.quickromDirectory",
-    "quickrom from quickrom.json": "ctrmml.quickromFromConfig",
+  "ctrmml.quickromMenu": menu("QuickROM", {
+    File: "ctrmml.quickromFile",
+    Directory: "ctrmml.quickromDirectory",
+    "From quickrom.json": "ctrmml.quickromFromConfig",
   }),
 };

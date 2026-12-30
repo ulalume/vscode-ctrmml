@@ -69,6 +69,15 @@ const tests = {
     }
   },
 
+  async "toggles the piano roll"() {
+    const isShown = (shown) => () => panels.views.get("ctrmml.pianoRoll").isVisible === shown;
+    await until("shown", isShown(true));
+    await executeCommand("ctrmml.togglePianoRoll");
+    await until("hidden", isShown(false));
+    await executeCommand("ctrmml.togglePianoRoll");
+    await until("shown again", isShown(true));
+  },
+
   async "opens an instrument with its lens"() {
     await executeCommand("workbench.action.closeAuxiliaryBar");
     await run(await lens("$(edit) Edit"));
@@ -104,9 +113,12 @@ const tests = {
 
   async "exports the song in the editor"() {
     await vscode.window.showTextDocument(song);
-    await executeCommand("ctrmml.exportVgm");
-    const vgm = fs.readdirSync(path.dirname(song.fsPath)).find((name) => name.endsWith(".vgm"));
-    assert(vgm);
+    // The menu of the editor names the song, the Command Palette does not.
+    for (const [type, args] of Object.entries({ Vgm: [song, { groupId: 0 }], Wav: [] })) {
+      await executeCommand(`ctrmml.export${type}`, ...args);
+      const files = fs.readdirSync(path.dirname(song.fsPath));
+      assert(files.some((name) => name.endsWith(`.${type.toLowerCase()}`)), type);
+    }
   },
 
   async "restarts the server when its settings change"() {

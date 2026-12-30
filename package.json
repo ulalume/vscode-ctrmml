@@ -76,60 +76,142 @@
         }
       ]
     },
+    "icons": {
+      "ctrmml-play-from-cursor": {
+        "description": "Play from cursor",
+        "default": {
+          "fontPath": "dist/codicon.ttf",
+          "fontCharacter": "\\eacf"
+        }
+      },
+      "ctrmml-stop": {
+        "description": "Stop",
+        "default": {
+          "fontPath": "dist/codicon.ttf",
+          "fontCharacter": "\\ead7"
+        }
+      }
+    },
     "commands": [
       {
         "command": "ctrmml.play",
-        "title": "ctrmml: play"
+        "title": "Play",
+        "category": "ctrmml",
+        "icon": "$(play)"
       },
       {
         "command": "ctrmml.playFromCursor",
-        "title": "ctrmml: play from cursor"
+        "title": "Play from Cursor",
+        "category": "ctrmml",
+        "icon": "$(ctrmml-play-from-cursor)"
       },
       {
         "command": "ctrmml.stop",
-        "title": "ctrmml: stop"
+        "title": "Stop",
+        "category": "ctrmml",
+        "icon": "$(ctrmml-stop)"
       },
       {
-        "command": "ctrmml.mdslinkFile",
-        "title": "ctrmml: mdslink file"
-      },
-      {
-        "command": "ctrmml.mdslinkDirectory",
-        "title": "ctrmml: mdslink directory"
-      },
-      {
-        "command": "ctrmml.mdslinkFromConfig",
-        "title": "ctrmml: mdslink from mdslink.json"
-      },
-      {
-        "command": "ctrmml.mdslinkMenu",
-        "title": "ctrmml: mdslink..."
-      },
-      {
-        "command": "ctrmml.quickromFile",
-        "title": "ctrmml: quickrom file"
-      },
-      {
-        "command": "ctrmml.quickromDirectory",
-        "title": "ctrmml: quickrom directory"
-      },
-      {
-        "command": "ctrmml.quickromFromConfig",
-        "title": "ctrmml: quickrom from quickrom.json"
-      },
-      {
-        "command": "ctrmml.quickromMenu",
-        "title": "ctrmml: quickrom..."
+        "command": "ctrmml.togglePianoRoll",
+        "title": "Toggle Piano Roll",
+        "category": "ctrmml",
+        "icon": "$(piano)"
       },
       {
         "command": "ctrmml.exportVgm",
-        "title": "ctrmml: export vgm"
+        "title": "Export VGM",
+        "category": "ctrmml"
       },
       {
         "command": "ctrmml.exportWav",
-        "title": "ctrmml: export wav"
+        "title": "Export WAV",
+        "category": "ctrmml"
+      },
+      {
+        "command": "ctrmml.quickromMenu",
+        "title": "QuickROM...",
+        "category": "ctrmml"
+      },
+      {
+        "command": "ctrmml.quickromFile",
+        "title": "QuickROM File",
+        "category": "ctrmml"
+      },
+      {
+        "command": "ctrmml.quickromDirectory",
+        "title": "QuickROM Directory",
+        "category": "ctrmml"
+      },
+      {
+        "command": "ctrmml.quickromFromConfig",
+        "title": "QuickROM from quickrom.json",
+        "category": "ctrmml"
+      },
+      {
+        "command": "ctrmml.mdslinkMenu",
+        "title": "Mdslink...",
+        "category": "ctrmml"
+      },
+      {
+        "command": "ctrmml.mdslinkFile",
+        "title": "Mdslink File",
+        "category": "ctrmml"
+      },
+      {
+        "command": "ctrmml.mdslinkDirectory",
+        "title": "Mdslink Directory",
+        "category": "ctrmml"
+      },
+      {
+        "command": "ctrmml.mdslinkFromConfig",
+        "title": "Mdslink from mdslink.json",
+        "category": "ctrmml"
       }
     ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "ctrmml.play",
+          "when": "resourceLangId == ctrmml && resourceScheme == file && !ctrmml.isPlaying",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ctrmml.stop",
+          "when": "resourceLangId == ctrmml && resourceScheme == file && ctrmml.isPlaying",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ctrmml.playFromCursor",
+          "when": "resourceLangId == ctrmml && resourceScheme == file",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ctrmml.togglePianoRoll",
+          "when": "resourceLangId == ctrmml && resourceScheme == file",
+          "group": "navigation@3"
+        },
+        {
+          "command": "ctrmml.exportVgm",
+          "when": "resourceLangId == ctrmml && resourceScheme == file",
+          "group": "1_export@1"
+        },
+        {
+          "command": "ctrmml.exportWav",
+          "when": "resourceLangId == ctrmml && resourceScheme == file",
+          "group": "1_export@2"
+        },
+        {
+          "command": "ctrmml.quickromMenu",
+          "when": "resourceLangId == ctrmml && resourceScheme == file",
+          "group": "2_link@1"
+        },
+        {
+          "command": "ctrmml.mdslinkMenu",
+          "when": "resourceLangId == ctrmml && resourceScheme == file",
+          "group": "2_link@2"
+        }
+      ]
+    },
     "keybindings": [
       {
         "command": "ctrmml.play",
@@ -148,6 +230,21 @@
         "key": "ctrl+alt+.",
         "mac": "cmd+alt+.",
         "when": "editorTextFocus && editorLangId == ctrmml"
+      },
+      {
+        "command": "ctrmml.play",
+        "key": "shift+f5",
+        "when": "editorTextFocus && editorLangId == ctrmml && !inDebugMode"
+      },
+      {
+        "command": "ctrmml.playFromCursor",
+        "key": "f5",
+        "when": "editorTextFocus && editorLangId == ctrmml && !inDebugMode && !ctrmml.isPlaying"
+      },
+      {
+        "command": "ctrmml.stop",
+        "key": "f5",
+        "when": "editorTextFocus && editorLangId == ctrmml && !inDebugMode && ctrmml.isPlaying"
       }
     ],
     "languages": [

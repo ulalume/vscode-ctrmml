@@ -11,6 +11,7 @@ const PAGES = {
   "ctrmml.pianoRoll": "piano-roll",
 };
 const INSTRUMENTS = "ctrmml.instruments";
+const PIANO_ROLL = "ctrmml.pianoRoll";
 
 /** The views beside the song in the editor. */
 export class Panels implements vscode.Disposable {
@@ -52,6 +53,15 @@ export class Panels implements vscode.Disposable {
   /** The song that plays and its tick; null once it stops. */
   onPlayback(uri: string, ticks: number | null): void {
     this.send({ type: "playback", uri, ticks });
+  }
+
+  /** The editor keeps the focus. */
+  async togglePianoRoll(): Promise<void> {
+    if (this.views.get(PIANO_ROLL)?.isVisible) {
+      await vscode.commands.executeCommand("workbench.action.closePanel");
+    } else {
+      await vscode.commands.executeCommand(`${PIANO_ROLL}.focus`, { preserveFocus: true });
+    }
   }
 
   /** The Edit lens: shows the instrument at a line. */
@@ -127,8 +137,12 @@ class View {
     view.onDidDispose(() => this.onClose());
   }
 
+  get isVisible(): boolean {
+    return this.view.visible;
+  }
+
   get isListening(): boolean {
-    return this.isReady && this.view.visible;
+    return this.isReady && this.isVisible;
   }
 
   send(message: ToView): void {

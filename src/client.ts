@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { LanguageClient } from "vscode-languageclient/node";
+import { LanguageClient, State } from "vscode-languageclient/node";
 import { exists, installedServer } from "./server";
 
 let client: LanguageClient | undefined;
@@ -66,10 +66,20 @@ async function start(options: ClientOptions): Promise<void> {
       },
     }
   );
+  let playing: string | null = null;
   client.onNotification(
     "ctrmml/playback",
-    ({ uri, ticks }: { uri: string; ticks: number | null }) => onPlayback(uri, ticks)
+    ({ uri, ticks }: { uri: string; ticks: number | null }) => {
+      playing = ticks === null ? null : uri;
+      onPlayback(uri, ticks);
+    }
   );
+  // The song ends with the server, which cannot tell it then.
+  client.onDidChangeState(({ newState }) => {
+    if (newState !== State.Stopped || playing === null) return;
+    onPlayback(playing, null);
+    playing = null;
+  });
   // The client reports a failed start itself.
   await client.start().catch(() => undefined);
 }
