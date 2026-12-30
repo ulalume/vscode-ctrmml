@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
-import { restartClient, stopClient } from "./client";
+import { restartClient, runOnServer, stopClient } from "./client";
 import { songCommands } from "./commands";
-import { patchCommands } from "./patches";
+import { Panels } from "./panels/views";
 import { registerStatusBar } from "./statusBar";
 
 /** Settings changes within this interval cause one restart. */
@@ -9,8 +9,16 @@ const RESTART_DELAY_MS = 400;
 /** The server reads the other settings again itself. */
 const RESTART_SETTINGS = ["path", "args", "env"].map((name) => `ctrmml.languageServer.${name}`);
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const commands = { ...songCommands, ...patchCommands };
+/** Gives the views to the tests. */
+export async function activate(context: vscode.ExtensionContext): Promise<Panels | undefined> {
+  const panels = new Panels(context.extensionUri);
+  context.subscriptions.push(panels);
+  const commands = {
+    ...songCommands,
+    // The lenses of `@N` definitions; every argument is a string.
+    "mml.editInstrument": (uri: string, line: string) => panels.editInstrument(uri, Number(line)),
+    "mml.previewPatch": (...args: string[]) => runOnServer("mml.previewPatch", args),
+  };
   for (const [id, run] of Object.entries(commands)) {
     context.subscriptions.push(vscode.commands.registerCommand(id, run));
   }
@@ -22,6 +30,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       storage: context.globalStorageUri.fsPath,
       outputChannel,
       commands: Object.keys(commands),
+      onPlayback: (uri, ticks) => panels.onPlayback(uri, ticks),
     });
   let timer: NodeJS.Timeout | undefined;
   context.subscriptions.push(
@@ -35,6 +44,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     { dispose: () => clearTimeout(timer) }
   );
   await restart();
+  return context.extensionMode === vscode.ExtensionMode.Test ? panels : undefined;
 }
 
 export const deactivate = stopClient;

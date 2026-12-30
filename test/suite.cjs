@@ -7,6 +7,8 @@ const { executeCommand } = vscode.commands;
 const extension = vscode.extensions.getExtension("ulalume.vscode-ctrmml");
 const song = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "song.mml");
 
+let panels;
+
 /** The first truthy result of `probe`; fails after 30 seconds. */
 async function until(what, probe) {
   for (const end = Date.now() + 30_000; Date.now() < end; ) {
@@ -60,11 +62,30 @@ const tests = {
     assert(items.some(({ label }) => label === "mdsdrv"));
   },
 
-  async "puts the cursor after the type for Load"() {
-    await run(await lens("$(folder-opened) Load"));
-    const { active } = vscode.window.activeTextEditor.selection;
-    assert.deepEqual([active.line, active.character], [4, 5]);
-    await executeCommand("hideSuggestWidget");
+  async "shows the song in the views"() {
+    for (const { id } of Object.values(extension.packageJSON.contributes.views).flat()) {
+      await executeCommand(`${id}.focus`);
+      await until(id, () => panels.isReady(id));
+    }
+  },
+
+  async "opens an instrument with its lens"() {
+    await executeCommand("workbench.action.closeAuxiliaryBar");
+    await run(await lens("$(edit) Edit"));
+    assert(panels.isReady("ctrmml.instruments"));
+  },
+
+  async "gives the views the tracks, the tick at the cursor, patches and files"() {
+    const { tracks, cursorTick, listPatches, listWavs, readFile } = panels.requests;
+    const uri = song.toString();
+    assert.deepEqual(
+      (await tracks(uri)).tracks.map(({ id }) => id),
+      [0, 6]
+    );
+    assert.equal(typeof (await cursorTick(uri, 0, 0)).tick, "number");
+    assert.deepEqual(await listWavs(uri), ["samples/hat.wav"]);
+    assert.equal((await readFile(uri, "samples/hat.wav")).byteLength, 45);
+    assert.deepEqual(await listPatches(uri), []);
   },
 
   async "saves a patch to the chosen file"() {
@@ -73,7 +94,7 @@ const tests = {
     const target = vscode.Uri.joinPath(song, "../saved.tfi");
     vscode.window.showSaveDialog = async (given) => ((options = given), target);
     try {
-      await run(await lens("$(save) Save"));
+      await panels.requests.savePatch(song.toString(), 4, 1, "lead patch");
     } finally {
       vscode.window.showSaveDialog = showSaveDialog;
     }
@@ -94,14 +115,14 @@ const tests = {
     await config.update("initializationOptions", { code_lens_icons: "text" }, Workspace);
     await config.update("env", { CTRMML_TEST: "1" }, Workspace);
     await until("plain lens titles", async () =>
-      (await lenses()).some(({ command }) => command.title === "Load")
+      (await lenses()).some(({ command }) => command.title === "Edit")
     );
   },
 };
 
 exports.run = async () => {
   await vscode.window.showTextDocument(song);
-  await extension.activate();
+  panels = await extension.activate();
   let failed = 0;
   for (const [name, test] of Object.entries(tests)) {
     try {

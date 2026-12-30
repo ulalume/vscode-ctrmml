@@ -9,13 +9,73 @@
     "url": "https://github.com/ulalume/vscode-ctrmml.git"
   },
   "engines": {
-    "vscode": "^1.91.0"
+    "vscode": "^1.106.0"
   },
   "categories": [
     "Programming Languages"
   ],
   "main": "./out/extension.js",
   "contributes": {
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "ctrmml-instruments",
+          "title": "Instruments",
+          "icon": "$(piano)"
+        },
+        {
+          "id": "ctrmml-help",
+          "title": "MML Help",
+          "icon": "$(question)"
+        },
+        {
+          "id": "ctrmml-license",
+          "title": "License",
+          "icon": "$(law)"
+        }
+      ],
+      "panel": [
+        {
+          "id": "ctrmml-piano-roll",
+          "title": "Piano Roll",
+          "icon": "$(piano)"
+        }
+      ]
+    },
+    "views": {
+      "ctrmml-instruments": [
+        {
+          "id": "ctrmml.instruments",
+          "name": "Instruments",
+          "type": "webview",
+          "when": "ctrmml.isActive"
+        }
+      ],
+      "ctrmml-help": [
+        {
+          "id": "ctrmml.help",
+          "name": "MML Help",
+          "type": "webview",
+          "when": "ctrmml.isActive"
+        }
+      ],
+      "ctrmml-license": [
+        {
+          "id": "ctrmml.license",
+          "name": "License",
+          "type": "webview",
+          "when": "ctrmml.isActive"
+        }
+      ],
+      "ctrmml-piano-roll": [
+        {
+          "id": "ctrmml.pianoRoll",
+          "name": "Piano Roll",
+          "type": "webview",
+          "when": "ctrmml.isActive"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "ctrmml.play",
@@ -202,15 +262,19 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc",
-    "compile": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --outfile=out/extension.js --sourcemap --external:vscode --minify --legal-comments=none",
-    "watch": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --outfile=out/extension.js --sourcemap --external:vscode --watch",
+    "shared": "bash scripts/get-shared.sh",
+    "typecheck": "tsc && tsc -p webview",
+    "compile": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
     "vscode:prepublish": "npm run typecheck && npm run compile",
-    "test": "npm run compile && node test/run.mjs"
+    "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"test/unit/*.test.ts\"",
+    "test:vscode": "node test/run.mjs",
+    "test": "npm run compile && npm run test:unit && npm run test:vscode"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
-    "@types/vscode": "~1.91.0",
+    "@types/vscode": "~1.106.0",
+    "@vscode/codicons": "^0.0.46-24",
     "@vscode/test-electron": "^4.0.0",
     "esbuild": "^0.28.2",
     "typescript": "~7.1.2",

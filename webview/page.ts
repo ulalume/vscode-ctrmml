@@ -1,0 +1,30 @@
+import { setAssetUrls } from "shared/asset-urls";
+import { setTheme } from "shared/theme/theme";
+import { isTypingContext } from "shared/ui/typing-context";
+import { initLangCore } from "shared/wasm/lang-core";
+import { connect, type SongEvents } from "./connection.ts";
+
+const url = (file: string) => new URL(file, document.baseURI).href;
+setAssetUrls({
+  playerWorklet: url("player-worklet.js"),
+  playerWasm: url("wasm/ctrmml_preview.wasm"),
+  langCore: url("wasm/ctrmml_lang_wasm_bg.wasm"),
+  ym2612Js: url("wasm/ym2612_format.js"),
+});
+
+/** VS Code marks the body with the kind of its theme. */
+function followTheme(): void {
+  const isLight = /\bvscode(-high-contrast)?-light\b/.test(document.body.className);
+  setTheme(isLight ? "light" : "dark");
+}
+
+/** Makes the page once the language core is there, and connects it to the song. */
+export async function startPage(create: () => SongEvents): Promise<void> {
+  followTheme();
+  new MutationObserver(followTheme).observe(document.body, {
+    attributes: true,
+    attributeFilter: ["class", "data-vscode-theme-id"],
+  });
+  await initLangCore();
+  connect(create(), () => isTypingContext(document.activeElement));
+}
