@@ -1,3 +1,4 @@
+import { PATCH_SAVE_FORMATS } from "ctrmml-panels/wasm/instrument-formats";
 import * as vscode from "vscode";
 import { runOnServer } from "./client";
 
@@ -15,8 +16,11 @@ export async function savePatch(
   name: string
 ): Promise<void> {
   const all = (await runOnServer("ctrmml.patchFormats", [])) as PatchFormat[] | undefined;
-  const formats = all?.filter((format) => format.can_write);
-  if (!formats?.length) return;
+  const writable = all?.filter((format) => format.can_write) ?? [];
+  const formats = PATCH_SAVE_FORMATS.flatMap(
+    (extension) => writable.find((format) => format.extension === extension) ?? []
+  );
+  if (formats.length === 0) return;
 
   const song = vscode.Uri.parse(uri);
   const stem = song.path.split("/").pop()?.replace(/\.mml$/i, "") || "patch";
@@ -31,6 +35,6 @@ export async function savePatch(
   });
   if (!target) return;
   const extension = target.path.split(".").pop()?.toLowerCase();
-  const format = formats.find((format) => format.extension === extension) ?? formats[0];
+  const format = writable.find((format) => format.extension === extension) ?? formats[0];
   await runOnServer("mml.savePatch", [uri, `${line}`, "fm", target.fsPath, format.extension]);
 }

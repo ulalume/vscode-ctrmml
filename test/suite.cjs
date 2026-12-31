@@ -209,7 +209,9 @@ const tests = {
     } finally {
       vscode.window.showSaveDialog = showSaveDialog;
     }
-    assert.match(path.basename(options.defaultUri.fsPath), /^lead patch\./);
+    assert.equal(path.basename(options.defaultUri.fsPath), "lead patch.dmp");
+    const extensions = Object.values(options.filters).flat();
+    assert.deepEqual(extensions, ["dmp", "fui", "tfi", "vgi", "eif", "spat", "tyi", "y12"]);
     assert.equal(fs.statSync(target.fsPath).size, 42);
   },
 
