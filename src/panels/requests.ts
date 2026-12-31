@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { askServer } from "../client";
 import { savePatch } from "../patches";
 import type { Answers } from "./page";
+import { smallDrive } from "./paths";
 
 /** A path as a song has it: in the folder of the song, or absolute. */
 function inSong(song: string, file: string): vscode.Uri {
@@ -30,8 +31,9 @@ export const requests: Answers = {
       vscode.workspace.getWorkspaceFolder(uri) ?? vscode.Uri.joinPath(uri, "..");
     const pattern = new vscode.RelativePattern(folder, "**/*.[wW][aA][vV]");
     const files = await vscode.workspace.findFiles(pattern);
+    const start = path.posix.dirname(smallDrive(uri.path));
     return files
-      .map((file) => path.posix.relative(path.posix.dirname(uri.path), file.path))
+      .map((file) => path.posix.relative(start, smallDrive(file.path)))
       .sort((a, b) => a.localeCompare(b));
   },
 

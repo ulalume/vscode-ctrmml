@@ -5,6 +5,7 @@ import { askServer } from "../client";
 import { exists } from "../server";
 import type { ExportFormat, FromView, ToView } from "./messages";
 import { answer, showPage, type Answers } from "./page";
+import { commonFolder, isUnder, pathIn, smallDrive } from "./paths";
 
 /** The names of the page and of the server for a format, and its file types. */
 const FORMATS: Record<ExportFormat, { label: string; server: string; types: string[] }> = {
@@ -40,15 +41,8 @@ interface LastExport {
 
 type Result = { info: Record<string, number | boolean> } | { outputs: string[] } | { error: string };
 
-const isUnder = (uri: vscode.Uri, folder: vscode.Uri) =>
-  uri.path === folder.path || uri.path.startsWith(`${folder.path.replace(/\/$/, "")}/`);
 const parentOf = (uri: vscode.Uri) => vscode.Uri.joinPath(uri, "..");
-/** The deepest folder that all files are in. */
-function commonFolder(uris: vscode.Uri[]): vscode.Uri {
-  let folder = parentOf(uris[0]);
-  while (!uris.every((uri) => isUnder(uri, folder))) folder = parentOf(folder);
-  return folder;
-}
+const withSmallDrive = (uri: vscode.Uri) => uri.with({ path: smallDrive(uri.path) });
 const camelCase = (key: string) => key.replace(/_(\w)/g, (_, letter) => letter.toUpperCase());
 
 /** The tab that exports songs of the workspace. */
@@ -86,7 +80,7 @@ export class ExportTab implements vscode.Disposable {
    * tab stays, and a new one starts with all songs. */
   async open(targets: vscode.Uri[]): Promise<void> {
     if (this.panel && targets.length === 0) return this.panel.reveal();
-    this.targets = targets;
+    this.targets = targets.map(withSmallDrive);
     await this.listSongs();
     if (this.panel) {
       this.panel.reveal();
@@ -172,7 +166,7 @@ export class ExportTab implements vscode.Disposable {
     const { targets } = this;
     const songs = [...this.songs];
     const chosen = songs.filter(
-      ([, uri]) => targets.length === 0 || targets.some((target) => isUnder(uri, target))
+      ([, uri]) => targets.length === 0 || targets.some((target) => isUnder(uri.path, target.path))
     );
     this.send({
       type: "exportSongs",
@@ -189,7 +183,8 @@ export class ExportTab implements vscode.Disposable {
     for (const uri of this.targets) {
       if (/\.mml$/i.test(uri.path) && (await exists(uri.fsPath))) others.push(uri);
     }
-    this.songs = new Map([...found, ...others].map((uri) => [this.pathOf(uri), uri]));
+    const songs = [...found.map(withSmallDrive), ...others];
+    this.songs = new Map(songs.map((uri) => [this.pathOf(uri), uri]));
   }
 
   /** The path of a song or a folder in the tree. */
@@ -242,7 +237,9 @@ export class ExportTab implements vscode.Disposable {
     const output = last && vscode.Uri.parse(last.output);
     if (output && String(last.songs) === String(songs)) return output;
     const uris = songs.map((song) => this.songs.get(song)!);
-    let folder = commonFolder(uris);
+    const common = commonFolder(uris.map((uri) => uri.path));
+    // `d:` without a slash is not the root of the drive.
+    let folder = common === "/" ? parentOf(uris[0]) : uris[0].with({ path: `${common}/` });
     if (output && isLinked(format)) folder = format === "mdslink" ? output : parentOf(output);
     if (usesFolder(format, songs)) return folder;
     const name = songs.length > 1 ? "quickrom" : path.posix.parse(uris[0].path).name;
@@ -275,10 +272,10 @@ export class ExportTab implements vscode.Disposable {
   private filesOf(format: ExportFormat, songs: string[], output: vscode.Uri): vscode.Uri[] {
     if (!usesFolder(format, songs)) return [output];
     if (format === "mdslink") return MDSLINK_FILES.map((name) => vscode.Uri.joinPath(output, name));
-    const uris = songs.map((song) => this.songs.get(song)!);
-    const folder = commonFolder(uris).path;
-    return uris.map((uri) => {
-      const file = path.posix.relative(folder, uri.path).replace(/\.[^./]*$/, `.${format}`);
+    const paths = songs.map((song) => this.songs.get(song)!.path);
+    const folder = commonFolder(paths);
+    return paths.map((each) => {
+      const file = pathIn(folder, each).replace(/\.[^./]*$/, `.${format}`);
       return vscode.Uri.joinPath(output, file);
     });
   }
