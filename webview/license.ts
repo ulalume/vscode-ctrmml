@@ -1,7 +1,7 @@
 import "./base.css";
-import { licenseEdits, readLicense } from "shared/mml/license-meta";
-import { el, setVisible } from "shared/ui/dom";
-import { createLicenseEditorPanel } from "shared/ui/license-editor-panel";
+import { licenseEdits, readLicense } from "ctrmml-panels/mml/license-meta";
+import { el, setVisible } from "ctrmml-panels/ui/dom";
+import { createLicenseEditorPanel } from "ctrmml-panels/ui/license-editor-panel";
 import { song } from "./connection.ts";
 import { startPage } from "./page.ts";
 import { applyEdits } from "./text-edits.ts";

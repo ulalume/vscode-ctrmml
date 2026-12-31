@@ -1,5 +1,5 @@
-import { startAudioOnGestures, startPreview } from "shared/audio/playback";
-import { PreviewSynth } from "shared/audio/preview-synth";
+import { startAudioOnGestures, startPreview } from "ctrmml-panels/audio/playback";
+import { PreviewSynth } from "ctrmml-panels/audio/preview-synth";
 
 /** The synth of the page. It is heard once the page was clicked or typed in. */
 export function startSynth(): PreviewSynth {

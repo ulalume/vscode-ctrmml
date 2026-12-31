@@ -1,7 +1,7 @@
-import { setAssetUrls } from "shared/asset-urls";
-import { setTheme } from "shared/theme/theme";
-import { isTypingContext } from "shared/ui/typing-context";
-import { initLangCore } from "shared/wasm/lang-core";
+import { setAssetUrls } from "ctrmml-panels/asset-urls";
+import { setTheme } from "ctrmml-panels/theme/theme";
+import { isTypingContext } from "ctrmml-panels/ui/typing-context";
+import { initLangCore } from "ctrmml-panels/wasm/lang-core";
 import { connect, type SongEvents } from "./connection.ts";
 
 const url = (file: string) => new URL(file, document.baseURI).href;

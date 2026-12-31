@@ -13,12 +13,8 @@ runs:
       with:
         node-version: 24
         cache: npm
-    - uses: emscripten-core/setup-emsdk@v16
     - shell: bash
-      run: |
-        npm ci
-        cargo install --locked wasm-pack
-        npm run shared
+      run: npm ci
     # Typechecks and compiles first (vscode:prepublish).
     - shell: bash
       run: npx --yes @vscode/vsce@4 package --out "${{ inputs.out }}"

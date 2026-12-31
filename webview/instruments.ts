@@ -1,7 +1,7 @@
 import "./base.css";
-import { createInstrumentsPanel } from "shared/panels/instruments-panel";
-import type { FmPatchFile, SongHost } from "shared/panels/song-host";
-import { el, setVisible } from "shared/ui/dom";
+import { createInstrumentsPanel } from "ctrmml-panels/panels/instruments-panel";
+import type { FmPatchFile, SongHost } from "ctrmml-panels/panels/song-host";
+import { el, setVisible } from "ctrmml-panels/ui/dom";
 import { request, song } from "./connection.ts";
 import { startPage } from "./page.ts";
 import { startSynth } from "./synth.ts";

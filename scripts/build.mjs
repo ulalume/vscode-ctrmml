@@ -1,11 +1,11 @@
 // Bundles the extension into out/ and the pages of its views into dist/.
-// `--watch` keeps both up to date. scripts/get-shared.sh fills vendor/ first.
+// `--watch` keeps both up to date.
 import { cp, rm } from "node:fs/promises";
 import path from "node:path";
 import * as esbuild from "esbuild";
 
 const root = path.join(import.meta.dirname, "..");
-const vendor = path.join(root, "vendor");
+const modules = path.join(root, "node_modules/ctrmml-panels/dist");
 const isWatching = process.argv.includes("--watch");
 
 const common = {
@@ -20,7 +20,6 @@ const page = {
   format: "esm",
   target: "es2022",
   outdir: "dist",
-  alias: { shared: path.join(vendor, "shared") },
   loader: { ".ttf": "copy" },
 };
 
@@ -44,11 +43,18 @@ const builds = [
     chunkNames: "chunks/[hash]",
     assetNames: "[name]",
   },
-  { ...page, entryPoints: ["vendor/shared/audio/player-worklet.ts"], entryNames: "[name]" },
+  { ...page, entryPoints: ["ctrmml-panels/audio/player-worklet"], entryNames: "[name]" },
 ];
 
 await rm(path.join(root, "dist"), { recursive: true, force: true });
-await cp(path.join(vendor, "wasm"), path.join(root, "dist/wasm"), { recursive: true });
+for (const file of [
+  "ctrmml_lang_wasm_bg.wasm",
+  "ctrmml_preview.wasm",
+  "ym2612_format.js",
+  "ym2612_format.wasm",
+]) {
+  await cp(path.join(modules, file), path.join(root, "dist/wasm", file));
+}
 if (isWatching) {
   for (const options of builds) await (await esbuild.context(options)).watch();
 } else {

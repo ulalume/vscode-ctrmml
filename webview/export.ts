@@ -1,7 +1,7 @@
 import "./base.css";
-import type { ExportSource, LinkInfo, SongInfo } from "shared/panels/export-source";
-import { el, setVisible } from "shared/ui/dom";
-import { createExportView, type ExportChoice } from "shared/ui/export-view";
+import type { ExportSource, LinkInfo, SongInfo } from "ctrmml-panels/panels/export-source";
+import { el, setVisible } from "ctrmml-panels/ui/dom";
+import { createExportView, type ExportChoice } from "ctrmml-panels/ui/export-view";
 import type { ExportSongs } from "../src/panels/messages.ts";
 import { request } from "./connection.ts";
 import { startPage } from "./page.ts";

@@ -1,4 +1,4 @@
 /* Comes before the style sheets of the panels, as theme.css comes after them. */
-@import "shared/styles/theme.css";
-@import "shared/styles/base.css";
-@import "shared/styles/components.css";
+@import "ctrmml-panels/styles/theme.css";
+@import "ctrmml-panels/styles/base.css";
+@import "ctrmml-panels/styles/components.css";

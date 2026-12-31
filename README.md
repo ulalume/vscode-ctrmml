@@ -63,20 +63,17 @@ Or use the UI:
 
 ## Build
 
-Needs Emscripten, CMake and wasm-pack.
-
 ```sh
 npm ci
-npm run shared   # fills vendor/ from megamml and ctrmml-cmd
 npm run compile
-npm test         # opens a VS Code window
+npm test  # opens a VS Code window
 ```
 
 ## Dependencies
 
 - language-server: https://github.com/ulalume/language-server-ctrmml
 - cmd: https://github.com/ulalume/ctrmml-cmd
-- views: https://github.com/ulalume/megamml (`shared/`)
+- views: https://github.com/ulalume/ctrmml-panels
 - ym2612_format: https://github.com/ulalume/ym2612_format
 
 ## License

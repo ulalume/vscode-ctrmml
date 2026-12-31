@@ -1,7 +1,7 @@
 import "./base.css";
-import { helpKeyAt } from "shared/panels/help-key";
-import { el } from "shared/ui/dom";
-import { createHelpPanel } from "shared/ui/help-panel";
+import { helpKeyAt } from "ctrmml-panels/panels/help-key";
+import { el } from "ctrmml-panels/ui/dom";
+import { createHelpPanel } from "ctrmml-panels/ui/help-panel";
 import { song } from "./connection.ts";
 import { startPage } from "./page.ts";
 import "./theme.css";

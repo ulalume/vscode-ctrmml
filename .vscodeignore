@@ -4,7 +4,6 @@ node_modules/**
 scripts/**
 src/**
 test/**
-vendor/**
 webview/**
 tsconfig.json
 package-lock.json
