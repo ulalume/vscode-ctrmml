@@ -13,15 +13,21 @@ If you prefer Zed, see https://github.com/ulalume/zed-ctrmml
 - Chord, dyad, and (opt-in) arpeggio completions on track lines; chord bodies are stacked upward by default.
 - Measure fill: typing `|` offers rests to complete the current measure.
 - FM instrument completion: auto-scan workspace for instrument files (.dmp, .fui, .fur, .gin, .ginpkg, etc.) and insert FM parameters as MML. Multi-patch files use two-step selection (file → patch). Re-picking a patch replaces the previously inserted parameter block.
-- Status bar and Command Palette: play, play from cursor, stop, export vgm/wav, mdslink, quickrom.
+- Instruments view in the secondary side bar: the FM, PSG, PCM and 2op instruments of the song in an editor, with a keyboard to try them. The Edit lens above a definition opens it.
+- MML Help view: the documentation of the command at the cursor.
+- License view: a form for the title, the authors and the license.
+- Piano Roll view in the panel: the notes of the song, the playback position, and channels to mute.
+- Buttons at the top right of the editor: play, play from cursor, stop, the piano roll and the export.
+- Export tab: songs of the workspace as VGM or WAV files, a Genesis ROM or MDSLINK files, with their length and size. Also in the context menu of songs and folders in the Explorer.
 
 ## Usage
 
-- Run commands from the status bar or the Command Palette in an `.mml` file.
+- Every command is in the Command Palette too, under `ctrmml`.
+- The status bar names the song that plays. Click it to stop.
 - Default keyboard shortcuts:
-  - Play: macOS `Cmd + Alt + Shift + P`, Windows/Linux `Ctrl + Alt + Shift + P`.
-  - Play from cursor: macOS `Cmd + Alt + P`, Windows/Linux `Ctrl + Alt + P`.
-  - Stop: macOS `Cmd + Alt + .`, Windows/Linux `Ctrl + Alt + .`.
+  - Play: `Shift + F5`, or macOS `Cmd + Alt + Shift + P`, Windows/Linux `Ctrl + Alt + Shift + P`.
+  - Play from cursor: `F5`, or macOS `Cmd + Alt + P`, Windows/Linux `Ctrl + Alt + P`.
+  - Stop: `F5` while a song plays, or macOS `Cmd + Alt + .`, Windows/Linux `Ctrl + Alt + .`.
 
 ## Settings
 
@@ -67,8 +73,9 @@ npm test  # opens a VS Code window
 
 - language-server: https://github.com/ulalume/language-server-ctrmml
 - cmd: https://github.com/ulalume/ctrmml-cmd
+- views: https://github.com/ulalume/ctrmml-panels
 - ym2612_format: https://github.com/ulalume/ym2612_format
 
 ## License
 
-MIT
+MIT. The licenses of the components are in [licenses/THIRD_PARTY_NOTICES.md](licenses/THIRD_PARTY_NOTICES.md).

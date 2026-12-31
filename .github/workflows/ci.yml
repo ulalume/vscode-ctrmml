@@ -6,7 +6,24 @@ on:
     branches: [main]
 
 jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/package
+        with:
+          out: vscode-ctrmml.vsix
+      - run: npm run test:unit
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: |
+            out
+            dist
+
   test:
+    needs: package
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -15,7 +32,7 @@ jobs:
         include:
           - { os: ubuntu-latest, vscode: stable }
           # The oldest version package.json allows.
-          - { os: ubuntu-latest, vscode: 1.91.0 }
+          - { os: ubuntu-latest, vscode: 1.106.0 }
           - { os: windows-latest, vscode: stable }
     steps:
       - uses: actions/checkout@v7
@@ -24,8 +41,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # Typechecks and compiles first (vscode:prepublish).
-      - run: npx --yes @vscode/vsce@4 package
-      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm test
+      - uses: actions/download-artifact@v8
+        with:
+          name: build
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} npm run test:vscode
         env:
           VSCODE_VERSION: ${{ matrix.vscode }}
