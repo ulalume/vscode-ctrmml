@@ -2,7 +2,7 @@
   "name": "vscode-ctrmml",
   "displayName": "ctrmml",
   "description": "Language support for ctrmml",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "publisher": "ulalume",
   "repository": {
     "type": "git",
@@ -364,7 +364,6 @@
     }
   },
   "scripts": {
-    "shared": "bash scripts/get-shared.sh",
     "typecheck": "tsc && tsc -p webview",
     "compile": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
