@@ -377,6 +377,7 @@
     "@types/vscode": "~1.106.0",
     "@vscode/codicons": "^0.0.46-24",
     "@vscode/test-electron": "^4.0.0",
+    "ctrmml-panels": "https://github.com/ulalume/ctrmml-panels/releases/download/v0.1.0/ctrmml-panels-0.1.0.tgz",
     "esbuild": "^0.28.2",
     "typescript": "~7.1.2",
     "vscode-languageclient": "^12.0.0"
