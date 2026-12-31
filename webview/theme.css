@@ -34,16 +34,17 @@ html:root {
   --piano-roll-empty-text: var(--vscode-descriptionForeground);
 }
 
+/* What is behind differs: the side bar, the panel or an editor. */
 html,
 body {
   height: 100%;
+  background: transparent;
 }
 
 /* VS Code gives the body of a view a padding of its own. */
 body {
   overflow: hidden;
   padding: 0;
-  background: transparent;
 }
 
 .view {
@@ -119,6 +120,12 @@ select.field,
 .segmented label:has(:checked) {
   background: var(--vscode-radio-activeBackground);
   color: var(--vscode-radio-activeForeground);
+}
+
+/* These themes have no background for it. */
+.vscode-high-contrast .segmented label:has(:checked) {
+  background: var(--vscode-foreground);
+  color: var(--vscode-editor-background);
 }
 
 .pane-icon-btn:hover:not(:disabled) {
