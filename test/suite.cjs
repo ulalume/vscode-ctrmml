@@ -246,6 +246,11 @@ const tests = {
 
     const starts = [];
     const messages = [];
+    let buttons = [];
+    let pressed;
+    const handedOver = [];
+    const { commands } = vscode;
+    const { executeCommand: execute } = commands;
     // A parsed URI has a small drive letter.
     const pathOf = (uri) => vscode.Uri.parse(uri.toString()).path;
     const nameOf = (uri) => path.posix.relative(path.posix.dirname(pathOf(song)), pathOf(uri));
@@ -261,7 +266,11 @@ const tests = {
         showSaveDialog: show(false),
         showOpenDialog: show(true),
         showErrorMessage: async (message) => void messages.push(message),
-        showInformationMessage: async (message) => void messages.push(message),
+        async showInformationMessage(message, ...items) {
+          messages.push(message);
+          buttons = items;
+          return items[pressed];
+        },
         async showWarningMessage(message, { modal, detail }) {
           assert.equal(modal, true);
           messages.push([message, detail]);
@@ -276,7 +285,11 @@ const tests = {
     try {
       assert.deepEqual(await run("vgm", ["/song.mml"], undefined), []);
       const file = at("sub/take 1.vgm");
+      commands.executeCommand = async (name, uri) => void handedOver.push([name, nameOf(uri)]);
+      pressed = 0;
       assert.deepEqual(await run("vgm", ["/song.mml"], file), ["Exported VGM to sub/take 1.vgm"]);
+      assert.equal(buttons.length, 1);
+      assert.deepEqual(handedOver.splice(0), [["revealFileInOS", "sub/take 1.vgm"]]);
       await run("vgm", ["/song.mml"], undefined);
       await run("vgm", ["/sub/other.mml"], undefined);
       assert.deepEqual(starts.splice(0), ["song.vgm", "song.vgm", "sub/take 1.vgm", "sub/other.vgm"]);
@@ -285,6 +298,7 @@ const tests = {
       await run("rom", both, undefined);
       const rom = at("sub/game.bin");
       assert.deepEqual(await run("rom", ["/song.mml"], rom), ["Exported Genesis ROM to sub/game.bin"]);
+      assert.deepEqual(handedOver.splice(0), [["revealFileInOS", "sub/game.bin"]]);
       await run("rom", ["/song.mml"], undefined);
       await run("rom", both, undefined);
       assert.deepEqual(starts.splice(0), [
@@ -302,6 +316,7 @@ const tests = {
         assert(fs.existsSync(path.join(folder, name)), name);
       }
       starts.length = 0;
+      assert.deepEqual(handedOver.pop(), ["revealFileInOS", "mdsseq.bin"]);
 
       fs.writeFileSync(other.fsPath, "A o4 c\n");
       for (const name of ["song.wav", "sub/other.wav"]) {
@@ -314,6 +329,7 @@ const tests = {
       assert(read("sub/other.wav").startsWith("RIFF"));
       assert.deepEqual(await run("wav", both, at("")), ["Exported 2 WAV files to ./"]);
       assert.deepEqual(await run("wav", both, at("new")), ["Exported 2 WAV files to new/"]);
+      assert.deepEqual(handedOver.pop(), ["revealFileInOS", "new/song.wav"]);
       assert(read("new/sub/other.wav").startsWith("RIFF"));
       await run("wav", both, undefined);
       assert.deepEqual(starts, ["", "", "", "", "new"]);
@@ -324,6 +340,7 @@ const tests = {
       ]);
     } finally {
       Object.assign(vscode.window, dialogs);
+      Object.assign(commands, { executeCommand: execute });
     }
   },
 

@@ -23,6 +23,9 @@ const doesSaveDialogAsk = process.platform !== "linux" || vscode.env.remoteName 
 const MDSLINK_FILES = ["mdsseq.bin", "mdspcm.bin", "mdsseq.inc", "mdsseq.h"];
 /** The key of the files that the tab wrote. */
 const WRITTEN = "export.written";
+const REVEAL =
+  { darwin: "Reveal in Finder", win32: "Reveal in File Explorer" }[process.platform as string] ??
+  "Open Containing Folder";
 /** The names that fit into the question before files are replaced. */
 const MAX_NAMES = 10;
 
@@ -331,7 +334,8 @@ export class ExportTab implements vscode.Disposable {
     }
     const what = !isLinked(format) && songs.length > 1 ? `${songs.length} ${label} files` : label;
     const place = isFolder ? shortFolder(output) : shortPath(output);
-    vscode.window.showInformationMessage(`Exported ${what} to ${place}`);
+    const shown = files.find((file) => parentOf(file).path === output.path) ?? output;
+    void showExported(`Exported ${what} to ${place}`, shown);
   }
 
   /** Whether the songs were exported, and the user did not cancel it. */
@@ -378,6 +382,14 @@ export class ExportTab implements vscode.Disposable {
       }
     }
   }
+}
+
+/** Tells of an export, with a button that shows its file. */
+async function showExported(message: string, file: vscode.Uri): Promise<void> {
+  // The system of the user does not have the files of a remote workspace.
+  const buttons = vscode.env.remoteName ? [] : [REVEAL];
+  const pressed = await vscode.window.showInformationMessage(message, ...buttons);
+  if (pressed) await vscode.commands.executeCommand("revealFileInOS", file);
 }
 
 function expectDone(result: Result | null): void {
