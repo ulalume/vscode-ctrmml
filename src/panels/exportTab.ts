@@ -206,7 +206,8 @@ export class ExportTab implements vscode.Disposable {
     const args = [FORMATS[format].server, uris, ...(output ? [output.toString()] : [])];
     const result = (await askServer(command, args, token)) as Result | null;
     if (!result || !("error" in result)) return result;
-    return { error: this.shownError(result.error, songs) };
+    // The lines end with CRLF on Windows.
+    return { error: this.shownError(result.error.replaceAll("\r", ""), songs) };
   }
 
   private async info(format: ExportFormat, songs: string[]): Promise<unknown> {
